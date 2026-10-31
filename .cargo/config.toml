@@ -1,0 +1,4 @@
+# Linker choice is a toolchain preference (clang over gcc), not a requirement of
+# the code. Override locally with CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=cc.
+[target.x86_64-unknown-linux-gnu]
+linker = "clang"

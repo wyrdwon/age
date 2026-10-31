@@ -1,0 +1,26 @@
+[package]
+name = "age"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Report an age as an SI-second duration with an honest uncertainty"
+license = "MIT"
+
+[lib]
+name = "age"
+path = "src/lib.rs"
+
+[[bin]]
+name = "age"
+path = "src/main.rs"
+
+[dependencies]
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-concatenated", "tzdb-bundle-platform"] }
+libc = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

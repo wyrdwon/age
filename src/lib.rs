@@ -1,0 +1,3 @@
+//! `age` reports elapsed time since a birth as an SI-second duration with an
+//! honest uncertainty. Start with `docs/README.md` for how the project is
+//! documented, and `docs/DESIGN.md` for the map of how the pieces fit.

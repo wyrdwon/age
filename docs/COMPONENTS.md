@@ -12,3 +12,4 @@ is removed. Rows are added in the same commit that adds the component (rule R1).
 | `libc` | dependency | `clock_gettime`, `adjtimex` | `nix`, `rustix` | no kernel error bound | 0001 |
 | `civil.rs` | module | exact proleptic-Gregorian arithmetic and the zone-less `Naive` wall-clock type | jiff civil types (ties core logic to a dependency) | cannot hold the birth interval before zones apply | 0003 |
 | `birth.rs` | module | partial-ISO parse; granularity-derived intervals; rounding modes | per-field rounding; point plus precision | each precision needs a special case | 0003 |
+| `zone.rs` | module | exact instants for a wall-clock interval (fold, gap, unknown zone) | library disambiguation policies (pick one answer, hide the ambiguity) | fold/gap errors become silent hour-sized bias | 0004, 0005 |

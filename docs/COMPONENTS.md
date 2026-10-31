@@ -15,3 +15,4 @@ is removed. Rows are added in the same commit that adds the component (rule R1).
 | `zone.rs` | module | exact instants for a wall-clock interval (fold, gap, unknown zone) | library disambiguation policies (pick one answer, hide the ambiguity) | fold/gap errors become silent hour-sized bias | 0004, 0005 |
 | `scale.rs` | module | TAI conversion, embedded leap-second table, validity horizon, pre-1972 refusal | `CLOCK_TAI`; host `leap-seconds.list` only; crate tables | elapsed time silently ~5-6 s short for post-2000 births | 0006 |
 | `measures.rs` | module | labelled table of year definitions, anniversary-gap between pairs | one "canonical" year | a hidden hours-sized choice in every answer | 0007 |
+| `clock.rs` | module | read "now" plus the kernel's own sync state and error bound (only `unsafe` in the project) | network time; `CLOCK_TAI` | clock error becomes an invisible assumption | 0009 |

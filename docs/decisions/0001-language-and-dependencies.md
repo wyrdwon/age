@@ -68,3 +68,11 @@ cargo build --release
 hyperfine './target/release/age --help' 'python3 -c pass'    # or: perf stat -r 50
 ```
 If the difference is not large, the speed argument is weak; say so in a new ADR.
+
+## Erratum (added with `docs/TESTING.md`, per rule R2: the original text above is unchanged)
+This ADR said a Python start-up is "in the tens of milliseconds". Measured, a
+*bare* `python3 -c pass` is about 10 ms against about 1.8 ms for this binary:
+roughly 6x, not an order of magnitude. Imports (tz and time libraries) would add
+to Python's side, but we did not measure that. The decision stands: the margin is
+real, and the other reasons (compile-time unit safety, one static artifact) do
+not depend on it.

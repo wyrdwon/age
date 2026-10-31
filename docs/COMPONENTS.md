@@ -21,3 +21,4 @@ is removed. Rows are added in the same commit that adds the component (rule R1).
 | `report.rs` | module | statistics, GUM digit rule, dominant term, text report | print raw floats | false precision and hidden error terms | 0010 |
 | `main.rs` | binary | flags, help, exit codes (hand-parsed) | `clap` (dependency tree for six flags) | no front end | 0010 |
 | `tests/cli.rs` | tests | black-box checks incl. an independent Python calculation | unit tests only | end-to-end claims unverified | 0010 |
+| `tests/oracle/` + `tests/oracle.rs` | tests | leap seconds and elapsed time checked against ERFA/SOFA via astropy (test-only, via `uv`) | trusting our own table | a mistyped table row ships unnoticed | 0006 |

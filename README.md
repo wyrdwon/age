@@ -34,6 +34,7 @@ compiled in.
 | audit one decision and its alternatives   | `docs/decisions/`         |
 | know why each component/dependency exists | `docs/COMPONENTS.md`      |
 | look up a term                            | `docs/GLOSSARY.md`        |
+| see which check backs which claim         | `docs/TESTING.md`         |
 | know how docs and commits are kept honest | `docs/README.md`          |
 
 ## Build

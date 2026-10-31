@@ -15,6 +15,9 @@ is*, see what else was possible, and try to prove it wrong.
 4. **Code comments**: say *what invariant this line upholds* and cite the ADR,
    never narrate what the syntax does.
 
+`TESTING.md` maps every claim in the docs to the check that would fail if it
+were false (and says which checks are independent of our own code).
+
 `COMPONENTS.md` is the cross-cut: every module and dependency, why it exists,
 what it replaced, and what happens if you delete it. `GLOSSARY.md` defines
 every term of art once.

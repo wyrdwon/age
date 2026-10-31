@@ -25,15 +25,15 @@ never compiled in.
 
 ## Where to start reading
 
-  | If you want to...                           | Read                        |
-  | ------------------------------------------- | --------------------------- |
-  | understand the time concepts from scratch   | `docs/PRIMER.md`            |
-  | see how the design fits together            | `docs/DESIGN.md`            |
-  | audit one decision and its alternatives     | `docs/decisions/`           |
-  | know why each component/dependency exists   | `docs/COMPONENTS.md`        |
-  | look up a term                              | `docs/GLOSSARY.md`          |
-  | see which check backs which claim           | `docs/TESTING.md`           |
-  | know how docs and commits are kept honest   | `docs/README.md`            |
+  | If you want to...                           | Read                                          |
+  | ------------------------------------------- | --------------------------------------------- |
+  | understand the time concepts from scratch   | [docs/PRIMER.md](docs/PRIMER.md)              |
+  | see how the design fits together            | [docs/DESIGN.md](docs/DESIGN.md)              |
+  | audit one decision and its alternatives     | [docs/decisions/](docs/decisions/)            |
+  | know why each component/dependency exists   | [docs/COMPONENTS.md](docs/COMPONENTS.md)      |
+  | look up a term                              | [docs/GLOSSARY.md](docs/GLOSSARY.md)          |
+  | see which check backs which claim           | [docs/TESTING.md](docs/TESTING.md)            |
+  | know how docs and commits are specified     | [docs/README.md](docs/README.md)              |
 
 ## Build
 

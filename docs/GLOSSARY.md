@@ -26,7 +26,7 @@ Alphabetical. Each entry is intentionally short; `PRIMER.md` has the narrative.
 - **Leap second**: a one-second step in UTC; 27 so far (all insertions).
 - **LMT**: local mean time; the pre-standardisation offset of a place.
 - **Newtype**: a one-field wrapper type so that units cannot be mixed by accident.
-- **NTS/NTP**: network time protocols (not used by default; see ADR 0007).
+- **NTS/NTP**: network time protocols (not used by default; see ADR 0009).
 - **Offset**: a zone's difference from UTC at an instant, e.g. +02:00.
 - **POSIX time**: seconds-since-1970 count that ignores leap seconds.
 - **Posix (type)**: our label type for such a count; cannot be subtracted.

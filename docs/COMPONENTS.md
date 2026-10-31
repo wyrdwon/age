@@ -3,7 +3,10 @@
 Every module and dependency: why it exists, what it replaced, what breaks if it
 is removed. Rows are added in the same commit that adds the component (rule R1).
 
-| Component | Kind | Why it exists | Alternative rejected | If removed |
-|---|---|---|---|---|
-
-*(empty at scaffold; filled as components land)*
+| Component | Kind | Why it exists | Alternative rejected | If removed | ADR |
+|---|---|---|---|---|---|
+| Rust + clang | toolchain | startup-dominated CLI; compile-time unit safety | Python, Go, C | n/a | 0001 |
+| `error.rs` | module | one human-readable failure type | typed error enum (no consumer) | every `?` needs a new type | 0001 |
+| `time.rs` | module | exact integer instants; labels cannot be subtracted | f64, i64 ns, plain i128 | silent precision and leap-second bugs | 0002 |
+| `jiff` | dependency | historical zone rules and calendar arithmetic | hand-rolled tzdb, chrono | no zone support | 0001 |
+| `libc` | dependency | `clock_gettime`, `adjtimex` | `nix`, `rustix` | no kernel error bound | 0001 |

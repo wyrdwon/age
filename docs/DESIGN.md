@@ -17,24 +17,24 @@ Report elapsed time since a birth instant, with an honest uncertainty.
 
 ```
  "1999-03-14T09[Europe/Helsinki][x-round=nearest]"          (placeholder, not real data)
-        │ parse (ADR 0002)
+        │ parse (ADR 0003)
         ▼
  civil interval  [lo, hi)  as wall-clock readings, plus zone spec
-        │ resolve through zone rules (ADR 0003, 0004)
+        │ resolve through zone rules (ADR 0004, 0005)
         ▼
  pieces of Posix instants   (fold → two pieces, gap → shrunk, unknown zone → wide bounds)
-        │ leap-second table (ADR 0001)
+        │ leap-second table (ADR 0006)
         ▼
  pieces of Tai instants  ──►  mean, σ, hull
                                    │
- clock read (ADR 0007) ──► now: Tai ± bound
+ clock read (ADR 0009) ──► now: Tai ± bound
                                    ▼
        age = now − birth  (Duration, SI seconds, with σ)
                                    │
               ┌────────────────────┼─────────────────────┐
               ▼                    ▼                     ▼
       SI seconds / days   year-definition vector   calendar age (own zone)
-         (ADR 0001)           (ADR 0005)              (ADR 0006)
+         (ADR 0002)           (ADR 0007)              (ADR 0008)
 ```
 
 ## 3. Data model (informal)
@@ -56,14 +56,14 @@ personal data. Precedence: CLI argument, then env, then file.
 
 | Term | Magnitude | Handled by |
 |---|---|---|
-| Birth rounding (hour) | ±1800 s, u ≈ 1039 s | modelled (ADR 0002) |
-| Unknown zone | up to 26 h wide | bounds only (ADR 0003) |
+| Birth rounding (hour) | ±1800 s, u ≈ 1039 s | modelled (ADR 0003) |
+| Unknown zone | up to 26 h wide | bounds only (ADR 0004) |
 | "Which moment is birth?" | minutes | **not modelled**, documented |
-| Year-definition spread | ≈ 2e-5 × age (Greg vs Jul) | reported per pair (ADR 0005) |
-| Leap-second bookkeeping | exact, whole seconds | table + validity horizon (ADR 0001) |
-| UT1 − UTC | < 0.9 s by construction | bounded, not computed (ADR 0008) |
-| System clock | ms to s | read from kernel (ADR 0007) |
-| Relativistic (TCG − TT) | ≈ 0.4 s per 20 y, only in a chosen frame | non-goal (ADR 0008) |
+| Year-definition spread | ≈ 2e-5 × age (Greg vs Jul) | reported per pair (ADR 0007) |
+| Leap-second bookkeeping | exact, whole seconds | table + validity horizon (ADR 0006) |
+| UT1 − UTC | < 0.9 s by construction | bounded, not computed (ADR 0011) |
+| System clock | ms to s | read from kernel (ADR 0009) |
+| Relativistic (TCG − TT) | ≈ 0.4 s per 20 y, only in a chosen frame | non-goal (ADR 0011) |
 
 ## 5. How this design could be wrong
 
@@ -83,12 +83,14 @@ Network time, relativistic frames, pre-1972 UTC, multi-person support.
 
 | Module | Responsibility | Decision |
 |---|---|---|
-| `time.rs` | `Duration`, `Posix`, `Tai` newtypes | 0001 |
-| `civil.rs`, `birth.rs` | parsing, civil interval | 0002 |
-| `zone.rs` | civil interval to instant pieces | 0003, 0004 |
-| `scale.rs` | leap table, Posix to Tai | 0001 |
-| `measures.rs` | year definitions | 0005 |
-| `calendar.rs` | anniversary-based age | 0006 |
-| `clock.rs` | read now and its error bound | 0007 |
-| `report.rs`, `main.rs` | uncertainty formatting, CLI | 0009 |
-| (whole project) | language and dependencies | 0010 |
+| (whole project) | language, dependencies | 0001 |
+| `error.rs` | single human-facing error type | 0001 |
+| `time.rs` | `Duration`, `Posix`, `Tai` newtypes | 0002 |
+| `civil.rs`, `birth.rs` | parsing, rounding, civil interval | 0003 |
+| `zone.rs` | zone is data; civil interval to instant pieces | 0004, 0005 |
+| `scale.rs` | leap table, Posix to Tai, validity horizon | 0006 |
+| `measures.rs` | year definitions | 0007 |
+| `calendar.rs` | anniversary-based age | 0008 |
+| `clock.rs` | read now and its error bound | 0009 |
+| `report.rs`, `main.rs` | uncertainty formatting, CLI, config | 0010 |
+| (non-goals) | UT1, relativity, network time | 0011 |

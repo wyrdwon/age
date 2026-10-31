@@ -5,12 +5,9 @@ Report how old you are, in SI seconds, with an uncertainty you can trust.
 Subtracting two dates is easy. Doing it *correctly* is not: your birth time is
 only known to some precision, "a year" has at least four defensible lengths,
 POSIX timestamps silently ignore leap seconds, and the timezone you were born in
-is not the one you are in now. This tool treats those as the actual problem. It
-never reports more digits than the uncertainty supports, and it names the
-dominant source of error in every report.
-
-**Status:** working; `git log` is the build order (each commit is one design
-step).
+is not (necessarily) the one you are in now. This tool treats those as the
+actual problem. It never reports more digits than the uncertainty supports, and
+it names the dominant source of error in every report.
 
 ## Use
 

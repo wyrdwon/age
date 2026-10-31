@@ -62,96 +62,121 @@ Design rationale: docs/README.md and docs/decisions/ in the source tree.
 ";
 
 struct Cli {
-    birth: Option<String>,
-    measures: String,
-    cal_zone: Option<String>,
-    at_posix: Option<String>,
-    budget: bool,
+	birth: Option<String>,
+	measures: String,
+	cal_zone: Option<String>,
+	at_posix: Option<String>,
+	budget: bool,
 }
 
 enum Parsed {
-    Run(Cli),
-    Help,
-    Version,
+	Run(Cli),
+	Help,
+	Version,
 }
 
-fn take(flag: &str, args: &mut impl Iterator<Item = String>) -> std::result::Result<String, String> {
-    args.next().ok_or_else(|| format!("{flag} needs a value"))
+fn take(
+	flag: &str,
+	args: &mut impl Iterator<Item = String>,
+) -> std::result::Result<String, String> {
+	args.next().ok_or_else(|| format!("{flag} needs a value"))
 }
 
 fn parse_args(mut args: impl Iterator<Item = String>) -> std::result::Result<Parsed, String> {
-    let mut cli = Cli { birth: None, measures: "default".into(), cal_zone: None, at_posix: None, budget: false };
-    while let Some(a) = args.next() {
-        match a.as_str() {
-            "-h" | "--help" => return Ok(Parsed::Help),
-            "-V" | "--version" => return Ok(Parsed::Version),
-            "--budget" => cli.budget = true,
-            "--measures" => cli.measures = take("--measures", &mut args)?,
-            "--cal-zone" => cli.cal_zone = Some(take("--cal-zone", &mut args)?),
-            "--at-posix" => cli.at_posix = Some(take("--at-posix", &mut args)?),
-            f if f.starts_with("--") => return Err(format!("unknown option '{f}'")),
-            _ if cli.birth.is_none() => cli.birth = Some(a),
-            _ => return Err(format!("unexpected extra argument '{a}' (quote the birth string if it contains spaces)")),
-        }
-    }
-    Ok(Parsed::Run(cli))
+	let mut cli = Cli {
+		birth: None,
+		measures: "default".into(),
+		cal_zone: None,
+		at_posix: None,
+		budget: false,
+	};
+	while let Some(a) = args.next() {
+		match a.as_str() {
+			"-h" | "--help" => return Ok(Parsed::Help),
+			"-V" | "--version" => return Ok(Parsed::Version),
+			"--budget" => cli.budget = true,
+			"--measures" => cli.measures = take("--measures", &mut args)?,
+			"--cal-zone" => cli.cal_zone = Some(take("--cal-zone", &mut args)?),
+			"--at-posix" => cli.at_posix = Some(take("--at-posix", &mut args)?),
+			f if f.starts_with("--") => return Err(format!("unknown option '{f}'")),
+			_ if cli.birth.is_none() => cli.birth = Some(a),
+			_ => {
+				return Err(format!(
+					"unexpected extra argument '{a}' (quote the birth string if it contains spaces)"
+				))
+			}
+		}
+	}
+	Ok(Parsed::Run(cli))
 }
 
 /// `SECONDS[.fraction]` (up to 9 fractional digits) to a POSIX label.
 fn parse_posix(s: &str) -> Result<Posix> {
-    let bad = || Error::new(format!("--at-posix expects seconds like 1700000000 or 1700000000.5, got '{s}'"));
-    let (int, frac) = s.split_once('.').unwrap_or((s, ""));
-    if int.is_empty() || !int.bytes().all(|b| b.is_ascii_digit()) || frac.len() > 9 || !frac.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(bad());
-    }
-    let secs: i128 = int.parse().map_err(|_| bad())?;
-    let ns: i128 = if frac.is_empty() { 0 } else { format!("{frac:0<9}").parse().map_err(|_| bad())? };
-    Ok(Posix::from_nanos(secs * NS_PER_S + ns))
+	let bad = || {
+		Error::new(format!(
+			"--at-posix expects seconds like 1700000000 or 1700000000.5, got '{s}'"
+		))
+	};
+	let (int, frac) = s.split_once('.').unwrap_or((s, ""));
+	if int.is_empty()
+		|| !int.bytes().all(|b| b.is_ascii_digit())
+		|| frac.len() > 9
+		|| !frac.bytes().all(|b| b.is_ascii_digit())
+	{
+		return Err(bad());
+	}
+	let secs: i128 = int.parse().map_err(|_| bad())?;
+	let ns: i128 = if frac.is_empty() {
+		0
+	} else {
+		format!("{frac:0<9}").parse().map_err(|_| bad())?
+	};
+	Ok(Posix::from_nanos(secs * NS_PER_S + ns))
 }
 
 fn real_main(cli: Cli) -> Result<String> {
-    let env = |k: &str| std::env::var(k).ok();
-    let read = |p: &std::path::PathBuf| std::fs::read_to_string(p).ok();
-    let source = config::resolve(cli.birth.as_deref(), &env, &read)?;
-    let birth = birth::parse(&source.value)?;
-    let now = match &cli.at_posix {
-        Some(s) => clock::supplied(parse_posix(s)?),
-        None => clock::read()?,
-    };
-    let inputs = Inputs {
-        birth: &birth,
-        origin: source.origin,
-        now,
-        measures: measures::select(&cli.measures)?,
-        cal_zone: cli.cal_zone,
-        budget: cli.budget,
-    };
-    report::run(&inputs)
+	let env = |k: &str| std::env::var(k).ok();
+	let read = |p: &std::path::PathBuf| std::fs::read_to_string(p).ok();
+	let source = config::resolve(cli.birth.as_deref(), &env, &read)?;
+	let birth = birth::parse(&source.value)?;
+	let now = match &cli.at_posix {
+		Some(s) => clock::supplied(parse_posix(s)?),
+		None => clock::read()?,
+	};
+	let inputs = Inputs {
+		birth: &birth,
+		origin: source.origin,
+		now,
+		measures: measures::select(&cli.measures)?,
+		cal_zone: cli.cal_zone,
+		budget: cli.budget,
+	};
+	report::run(&inputs)
 }
 
 fn main() -> ExitCode {
-    match parse_args(std::env::args().skip(1)) {
-        Ok(Parsed::Help) => {
-            print!("{HELP}");
-            ExitCode::SUCCESS
-        }
-        Ok(Parsed::Version) => {
-            println!("age {}", env!("CARGO_PKG_VERSION"));
-            ExitCode::SUCCESS
-        }
-        Ok(Parsed::Run(cli)) => match real_main(cli) {
-            Ok(text) => {
-                print!("{text}");
-                ExitCode::SUCCESS
-            }
-            Err(e) => {
-                eprintln!("age: {e}");
-                ExitCode::from(1)
-            }
-        },
-        Err(msg) => {
-            eprintln!("age: {msg}\nTry 'age --help'.");
-            ExitCode::from(2)
-        }
-    }
+	match parse_args(std::env::args().skip(1)) {
+		Ok(Parsed::Help) => {
+			print!("{HELP}");
+			ExitCode::SUCCESS
+		}
+		Ok(Parsed::Version) => {
+			println!("age {}", env!("CARGO_PKG_VERSION"));
+			ExitCode::SUCCESS
+		}
+		Ok(Parsed::Run(cli)) => match real_main(cli) {
+			Ok(text) => {
+				print!("{text}");
+				ExitCode::SUCCESS
+			}
+			Err(e) => {
+				eprintln!("age: {e}");
+				ExitCode::from(1)
+			}
+		},
+		Err(msg) => {
+			eprintln!("age: {msg}\nTry 'age --help'.");
+			ExitCode::from(2)
+		}
+	}
 }

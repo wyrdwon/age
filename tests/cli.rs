@@ -3,49 +3,49 @@
 use std::process::{Command, Output};
 
 fn age(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_age"))
-        .args(args)
-        .env_remove("AGE_BIRTH")
-        .env("HOME", "/nonexistent")
-        .env_remove("XDG_CONFIG_HOME")
-        .output()
-        .unwrap()
+	Command::new(env!("CARGO_BIN_EXE_age"))
+		.args(args)
+		.env_remove("AGE_BIRTH")
+		.env("HOME", "/nonexistent")
+		.env_remove("XDG_CONFIG_HOME")
+		.output()
+		.unwrap()
 }
 fn out(o: &Output) -> String {
-    String::from_utf8_lossy(&o.stdout).into_owned()
+	String::from_utf8_lossy(&o.stdout).into_owned()
 }
 fn err(o: &Output) -> String {
-    String::from_utf8_lossy(&o.stderr).into_owned()
+	String::from_utf8_lossy(&o.stderr).into_owned()
 }
 
 const NOW: &str = "1793456878"; // 2026-10-31T14:27:58Z
 
 #[test]
 fn help_exits_zero_and_documents_the_syntax() {
-    let o = age(&["--help"]);
-    assert!(o.status.success());
-    assert!(out(&o).contains("BIRTH SYNTAX") && out(&o).contains("x-round"));
+	let o = age(&["--help"]);
+	assert!(o.status.success());
+	assert!(out(&o).contains("BIRTH SYNTAX") && out(&o).contains("x-round"));
 }
 
 #[test]
 fn usage_errors_exit_two() {
-    assert_eq!(age(&["--nope"]).status.code(), Some(2));
-    assert_eq!(age(&["--measures"]).status.code(), Some(2));
-    assert_eq!(age(&["a", "b"]).status.code(), Some(2));
+	assert_eq!(age(&["--nope"]).status.code(), Some(2));
+	assert_eq!(age(&["--measures"]).status.code(), Some(2));
+	assert_eq!(age(&["a", "b"]).status.code(), Some(2));
 }
 
 #[test]
 fn missing_zone_is_refused_with_advice() {
-    let o = age(&["1999-03-14T09", "--at-posix", NOW]);
-    assert_eq!(o.status.code(), Some(1));
-    assert!(err(&o).contains("no zone"));
+	let o = age(&["1999-03-14T09", "--at-posix", NOW]);
+	assert_eq!(o.status.code(), Some(1));
+	assert!(err(&o).contains("no zone"));
 }
 
 #[test]
 fn no_birth_anywhere_says_how_to_configure() {
-    let o = age(&["--at-posix", NOW]);
-    assert_eq!(o.status.code(), Some(1));
-    assert!(err(&o).contains("AGE_BIRTH"));
+	let o = age(&["--at-posix", NOW]);
+	assert_eq!(o.status.code(), Some(1));
+	assert!(err(&o).contains("AGE_BIRTH"));
 }
 
 /// Independent check: Python's datetime says 2026-10-31T14:27:58 minus
@@ -54,81 +54,136 @@ fn no_birth_anywhere_says_how_to_configure() {
 /// rounded to the hundreds because u = 1039 s.
 #[test]
 fn age_matches_an_independent_calculation_and_leap_seconds() {
-    let o = age(&["1990-06-15T14[Europe/Helsinki]", "--at-posix", NOW, "--cal-zone", "UTC"]);
-    assert!(o.status.success(), "{}", err(&o));
-    let s = out(&o);
-    assert!(s.contains("age (SI)  1148009300 \u{b1} 1000 s"), "{s}");
-    assert!(s.contains("TAI-UTC = 37 s"));
-    assert!(s.contains("birth interval (1000 s)"));
+	let o = age(&[
+		"1990-06-15T14[Europe/Helsinki]",
+		"--at-posix",
+		NOW,
+		"--cal-zone",
+		"UTC",
+	]);
+	assert!(o.status.success(), "{}", err(&o));
+	let s = out(&o);
+	assert!(s.contains("age (SI)  1148009300 \u{b1} 1000 s"), "{s}");
+	assert!(s.contains("TAI-UTC = 37 s"));
+	assert!(s.contains("birth interval (1000 s)"));
 }
 
 #[test]
 fn zone_is_data_the_same_wall_clock_in_another_zone_is_another_age() {
-    let a = out(&age(&["1990-06-15T14[Europe/Helsinki]", "--at-posix", NOW, "--cal-zone", "UTC"]));
-    let b = out(&age(&["1990-06-15T14[Pacific/Honolulu]", "--at-posix", NOW, "--cal-zone", "UTC"]));
-    assert_ne!(a.lines().find(|l| l.starts_with("age (SI)")), b.lines().find(|l| l.starts_with("age (SI)")));
+	let a = out(&age(&[
+		"1990-06-15T14[Europe/Helsinki]",
+		"--at-posix",
+		NOW,
+		"--cal-zone",
+		"UTC",
+	]));
+	let b = out(&age(&[
+		"1990-06-15T14[Pacific/Honolulu]",
+		"--at-posix",
+		NOW,
+		"--cal-zone",
+		"UTC",
+	]));
+	assert_ne!(
+		a.lines().find(|l| l.starts_with("age (SI)")),
+		b.lines().find(|l| l.starts_with("age (SI)"))
+	);
 }
 
 #[test]
 fn unknown_zone_gives_bounds_and_no_sigma() {
-    let s = out(&age(&["1990-06-15T14[unknown]", "--at-posix", NOW, "--cal-zone", "UTC"]));
-    assert!(s.contains("bounds only"), "{s}");
-    assert!(s.contains("birth zone unknown"), "{s}");
-    assert!(!s.contains("sigma"), "no sigma claims without a distribution: {s}");
+	let s = out(&age(&[
+		"1990-06-15T14[unknown]",
+		"--at-posix",
+		NOW,
+		"--cal-zone",
+		"UTC",
+	]));
+	assert!(s.contains("bounds only"), "{s}");
+	assert!(s.contains("birth zone unknown"), "{s}");
+	assert!(
+		!s.contains("sigma"),
+		"no sigma claims without a distribution: {s}"
+	);
 }
 
 #[test]
 fn fold_is_flagged() {
-    let s = out(&age(&["2026-10-25T03[Europe/Helsinki]", "--at-posix", NOW, "--cal-zone", "UTC"]));
-    assert!(s.contains("note: fold"), "{s}");
-    assert!(s.contains("2 piece(s)"), "{s}");
+	let s = out(&age(&[
+		"2026-10-25T03[Europe/Helsinki]",
+		"--at-posix",
+		NOW,
+		"--cal-zone",
+		"UTC",
+	]));
+	assert!(s.contains("note: fold"), "{s}");
+	assert!(s.contains("2 piece(s)"), "{s}");
 }
 
 #[test]
 fn birth_in_the_future_is_an_error() {
-    let o = age(&["2030[Z]", "--at-posix", NOW]);
-    assert_eq!(o.status.code(), Some(1));
-    assert!(err(&o).contains("negative"));
+	let o = age(&["2030[Z]", "--at-posix", NOW]);
+	assert_eq!(o.status.code(), Some(1));
+	assert!(err(&o).contains("negative"));
 }
 
 #[test]
 fn pre_1972_is_refused() {
-    let o = age(&["1960-01-01[Z]", "--at-posix", NOW]);
-    assert_eq!(o.status.code(), Some(1));
-    assert!(err(&o).contains("rubber"));
+	let o = age(&["1960-01-01[Z]", "--at-posix", NOW]);
+	assert_eq!(o.status.code(), Some(1));
+	assert!(err(&o).contains("rubber"));
 }
 
 #[test]
 fn stale_leap_table_is_flagged_not_hidden() {
-    let s = out(&age(&["1990-06-15T14[Z]", "--at-posix", "1860000000", "--cal-zone", "UTC"]));
-    assert!(s.contains("WARNING") && s.contains("validity horizon"), "{s}");
+	let s = out(&age(&[
+		"1990-06-15T14[Z]",
+		"--at-posix",
+		"1860000000",
+		"--cal-zone",
+		"UTC",
+	]));
+	assert!(
+		s.contains("WARNING") && s.contains("validity horizon"),
+		"{s}"
+	);
 }
 
 #[test]
 fn measures_can_be_selected_and_pairs_are_compared() {
-    let s = out(&age(&["1990-06-15T14[Z]", "--at-posix", NOW, "--cal-zone", "UTC", "--measures", "gregorian,julian"]));
-    assert!(s.contains("Gregorian year") && s.contains("Julian year") && !s.contains("tropical"));
-    assert!(s.contains("gregorian vs julian") && s.contains("resolvable"));
+	let s = out(&age(&[
+		"1990-06-15T14[Z]",
+		"--at-posix",
+		NOW,
+		"--cal-zone",
+		"UTC",
+		"--measures",
+		"gregorian,julian",
+	]));
+	assert!(s.contains("Gregorian year") && s.contains("Julian year") && !s.contains("tropical"));
+	assert!(s.contains("gregorian vs julian") && s.contains("resolvable"));
 }
 
 #[test]
 fn env_and_file_defaults_follow_precedence() {
-    let dir = std::env::temp_dir().join(format!("age-test-{}", std::process::id()));
-    std::fs::create_dir_all(dir.join("age")).unwrap();
-    std::fs::write(dir.join("age/birth"), "# my birth\n1990-06-15T14[Z]\n").unwrap();
-    let run = |env_birth: Option<&str>, arg: Option<&str>| {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_age"));
-        c.env_remove("AGE_BIRTH").env("XDG_CONFIG_HOME", &dir).args(["--at-posix", NOW, "--cal-zone", "UTC"]);
-        if let Some(e) = env_birth {
-            c.env("AGE_BIRTH", e);
-        }
-        if let Some(a) = arg {
-            c.arg(a);
-        }
-        out(&c.output().unwrap())
-    };
-    assert!(run(None, None).contains("source: file"));
-    assert!(run(Some("1991[Z]"), None).contains("source: $AGE_BIRTH"));
-    assert!(run(Some("1991[Z]"), Some("1992[Z]")).contains("source: command-line argument"));
-    let _ = std::fs::remove_dir_all(&dir);
+	let dir = std::env::temp_dir().join(format!("age-test-{}", std::process::id()));
+	std::fs::create_dir_all(dir.join("age")).unwrap();
+	std::fs::write(dir.join("age/birth"), "# my birth\n1990-06-15T14[Z]\n").unwrap();
+	let run = |env_birth: Option<&str>, arg: Option<&str>| {
+		let mut c = Command::new(env!("CARGO_BIN_EXE_age"));
+		c.env_remove("AGE_BIRTH")
+			.env("XDG_CONFIG_HOME", &dir)
+			.args(["--at-posix", NOW, "--cal-zone", "UTC"]);
+		if let Some(e) = env_birth {
+			c.env("AGE_BIRTH", e);
+		}
+		if let Some(a) = arg {
+			c.arg(a);
+		}
+		out(&c.output().unwrap())
+	};
+	assert!(run(None, None).contains("source: file"));
+	assert!(run(Some("1991[Z]"), None).contains("source: $AGE_BIRTH"));
+	assert!(run(Some("1991[Z]"), Some("1992[Z]")).contains("source: command-line argument"));
+	let _ = std::fs::remove_dir_all(&dir);
 }

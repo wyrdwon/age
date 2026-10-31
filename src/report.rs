@@ -21,83 +21,92 @@ use crate::zone::{self, Model};
 use std::fmt::Write;
 
 pub struct Inputs<'a> {
-    pub birth: &'a Birth,
-    pub origin: String,
-    pub now: Reading,
-    pub measures: Vec<&'static Definition>,
-    /// `None` means the machine's zone.
-    pub cal_zone: Option<String>,
-    pub budget: bool,
+	pub birth: &'a Birth,
+	pub origin: String,
+	pub now: Reading,
+	pub measures: Vec<&'static Definition>,
+	/// `None` means the machine's zone.
+	pub cal_zone: Option<String>,
+	pub budget: bool,
 }
 
 // ---------- number formatting (GUM) ----------
 
 fn last_digit_exp(u: f64) -> i32 {
-    u.log10().floor() as i32 - 1 // exponent of the last of two significant digits
+	u.log10().floor() as i32 - 1 // exponent of the last of two significant digits
 }
 
 /// `value +- u` with `u` at two significant digits and `value` cut to match.
 pub fn fmt_pm(value: f64, u: f64) -> String {
-    if !(u.is_finite() && u > 0.0) {
-        return format!("{value}");
-    }
-    let e = last_digit_exp(u);
-    let scale = 10f64.powi(e);
-    let (v, ur) = ((value / scale).round() * scale, (u / scale).round() * scale);
-    if e >= 0 {
-        format!("{v:.0} \u{b1} {ur:.0}")
-    } else {
-        let d = (-e) as usize;
-        format!("{v:.d$} \u{b1} {ur:.d$}")
-    }
+	if !(u.is_finite() && u > 0.0) {
+		return format!("{value}");
+	}
+	let e = last_digit_exp(u);
+	let scale = 10f64.powi(e);
+	let (v, ur) = ((value / scale).round() * scale, (u / scale).round() * scale);
+	if e >= 0 {
+		format!("{v:.0} \u{b1} {ur:.0}")
+	} else {
+		let d = (-e) as usize;
+		format!("{v:.d$} \u{b1} {ur:.d$}")
+	}
 }
 
 /// A positive number to two significant digits (for printing an uncertainty alone).
 pub fn sig2(x: f64) -> String {
-    if !(x.is_finite() && x > 0.0) {
-        return "0".into();
-    }
-    let e = last_digit_exp(x);
-    let scale = 10f64.powi(e);
-    let r = (x / scale).round() * scale;
-    if e >= 0 { format!("{r:.0}") } else { format!("{r:.*}", (-e) as usize) }
+	if !(x.is_finite() && x > 0.0) {
+		return "0".into();
+	}
+	let e = last_digit_exp(x);
+	let scale = 10f64.powi(e);
+	let r = (x / scale).round() * scale;
+	if e >= 0 {
+		format!("{r:.0}")
+	} else {
+		format!("{r:.*}", (-e) as usize)
+	}
 }
 
 /// Exact integer-nanosecond value printed as seconds, cut to the uncertainty.
 pub fn fmt_ns_pm(value_ns: i128, u_ns: f64) -> String {
-    if !(u_ns.is_finite() && u_ns > 0.0) {
-        return fmt_ns_exact(value_ns);
-    }
-    let e = last_digit_exp(u_ns).max(0) as u32; // never finer than 1 ns
-    let place = 10i128.pow(e);
-    let v = (value_ns + place / 2).div_euclid(place) * place;
-    let ur = (u_ns / place as f64).round() * place as f64;
-    if e >= 9 {
-        format!("{} \u{b1} {:.0}", v / NS_PER_S, ur / 1e9)
-    } else {
-        let d = (9 - e) as usize;
-        let frac = v.rem_euclid(NS_PER_S) / place;
-        format!("{}.{:0d$} \u{b1} {:.d$}", v.div_euclid(NS_PER_S), frac, ur / 1e9)
-    }
+	if !(u_ns.is_finite() && u_ns > 0.0) {
+		return fmt_ns_exact(value_ns);
+	}
+	let e = last_digit_exp(u_ns).max(0) as u32; // never finer than 1 ns
+	let place = 10i128.pow(e);
+	let v = (value_ns + place / 2).div_euclid(place) * place;
+	let ur = (u_ns / place as f64).round() * place as f64;
+	if e >= 9 {
+		format!("{} \u{b1} {:.0}", v / NS_PER_S, ur / 1e9)
+	} else {
+		let d = (9 - e) as usize;
+		let frac = v.rem_euclid(NS_PER_S) / place;
+		format!(
+			"{}.{:0d$} \u{b1} {:.d$}",
+			v.div_euclid(NS_PER_S),
+			frac,
+			ur / 1e9
+		)
+	}
 }
 
 fn fmt_ns_exact(ns: i128) -> String {
-    format!("{}.{:09}", ns.div_euclid(NS_PER_S), ns.rem_euclid(NS_PER_S))
+	format!("{}.{:09}", ns.div_euclid(NS_PER_S), ns.rem_euclid(NS_PER_S))
 }
 
 fn utc_string(p: Posix) -> String {
-    format!("{}Z", Naive::from_nanos(p.nanos()))
+	format!("{}Z", Naive::from_nanos(p.nanos()))
 }
 
 fn zone_label(z: &ZoneSpec) -> String {
-    match z {
-        ZoneSpec::Named(n) => n.clone(),
-        ZoneSpec::Unknown => "unknown".into(),
-        ZoneSpec::Offset(s) => {
-            let (sign, a) = if *s < 0 { ('-', -s) } else { ('+', *s) };
-            format!("{sign}{:02}:{:02}", a / 3600, a / 60 % 60)
-        }
-    }
+	match z {
+		ZoneSpec::Named(n) => n.clone(),
+		ZoneSpec::Unknown => "unknown".into(),
+		ZoneSpec::Offset(s) => {
+			let (sign, a) = if *s < 0 { ('-', -s) } else { ('+', *s) };
+			format!("{sign}{:02}:{:02}", a / 3600, a / 60 % 60)
+		}
+	}
 }
 
 // ---------- statistics ----------
@@ -105,277 +114,388 @@ fn zone_label(z: &ZoneSpec) -> String {
 /// Mean (exact, rounded to the nearest ns) and variance (ns^2) of a uniform
 /// mixture over disjoint half-open pieces, weighted by width.
 fn mixture(pieces: &[(i128, i128)]) -> (i128, f64) {
-    let base = pieces[0].0;
-    let total: i128 = pieces.iter().map(|(l, h)| h - l).sum();
-    let num: i128 = pieces.iter().map(|(l, h)| (h - l) * (l + h - 2 * base)).sum();
-    let mean = base + (num + total).div_euclid(2 * total); // round half up
-    let var = pieces
-        .iter()
-        .map(|(l, h)| {
-            let w = (h - l) as f64;
-            let mid = (l + h) as f64 / 2.0 - mean as f64;
-            (w / total as f64) * (w * w / 12.0 + mid * mid)
-        })
-        .sum();
-    (mean, var)
+	let base = pieces[0].0;
+	let total: i128 = pieces.iter().map(|(l, h)| h - l).sum();
+	let num: i128 = pieces
+		.iter()
+		.map(|(l, h)| (h - l) * (l + h - 2 * base))
+		.sum();
+	let mean = base + (num + total).div_euclid(2 * total); // round half up
+	let var = pieces
+		.iter()
+		.map(|(l, h)| {
+			let w = (h - l) as f64;
+			let mid = (l + h) as f64 / 2.0 - mean as f64;
+			(w / total as f64) * (w * w / 12.0 + mid * mid)
+		})
+		.sum();
+	(mean, var)
 }
 
 struct Term {
-    name: &'static str,
-    sigma_ns: Option<f64>,
-    note: String,
+	name: &'static str,
+	sigma_ns: Option<f64>,
+	note: String,
 }
 
 pub struct Computed {
-    pub age_mean: Duration,
-    pub age_min: Duration,
-    pub age_max: Duration,
-    /// Combined standard uncertainty of the age, if a distribution is justified.
-    pub sigma_ns: Option<f64>,
-    pub text: String,
+	pub age_mean: Duration,
+	pub age_min: Duration,
+	pub age_max: Duration,
+	/// Combined standard uncertainty of the age, if a distribution is justified.
+	pub sigma_ns: Option<f64>,
+	pub text: String,
 }
 
 pub fn run(inp: &Inputs) -> Result<String> {
-    Ok(compute(inp)?.text)
+	Ok(compute(inp)?.text)
 }
 
 pub fn compute(inp: &Inputs) -> Result<Computed> {
-    let b = inp.birth;
-    let resolved = zone::resolve(b)?;
-    let posix_pieces: Vec<(i128, i128)> = resolved.pieces.iter().map(|(l, h)| (l.nanos(), h.nanos())).collect();
-    let tai_pieces = resolved
-        .pieces
-        .iter()
-        .map(|(l, h)| Ok((scale::to_tai(*l)?.nanos(), scale::to_tai(*h)?.nanos())))
-        .collect::<Result<Vec<_>>>()?;
-    let (birth_mean_tai, birth_var) = mixture(&tai_pieces);
-    let (birth_mean_posix, _) = mixture(&posix_pieces);
-    let (hull_lo, hull_hi) = resolved.hull();
-    let (lo_tai, hi_tai) = (scale::to_tai(hull_lo)?, scale::to_tai(hull_hi)?);
+	let b = inp.birth;
+	let resolved = zone::resolve(b)?;
+	let posix_pieces: Vec<(i128, i128)> = resolved
+		.pieces
+		.iter()
+		.map(|(l, h)| (l.nanos(), h.nanos()))
+		.collect();
+	let tai_pieces = resolved
+		.pieces
+		.iter()
+		.map(|(l, h)| Ok((scale::to_tai(*l)?.nanos(), scale::to_tai(*h)?.nanos())))
+		.collect::<Result<Vec<_>>>()?;
+	let (birth_mean_tai, birth_var) = mixture(&tai_pieces);
+	let (birth_mean_posix, _) = mixture(&posix_pieces);
+	let (hull_lo, hull_hi) = resolved.hull();
+	let (lo_tai, hi_tai) = (scale::to_tai(hull_lo)?, scale::to_tai(hull_hi)?);
 
-    let now_tai = scale::to_tai(inp.now.now)?;
-    let age_mean = now_tai - Tai::from_nanos(birth_mean_tai);
-    let (age_min, age_max) = (now_tai - hi_tai, now_tai - lo_tai);
-    if age_min.as_nanos() < 0 {
-        return Err(Error::new(format!(
-            "the birth interval is not entirely in the past (latest possible birth {} is after now {}): \
+	let now_tai = scale::to_tai(inp.now.now)?;
+	let age_mean = now_tai - Tai::from_nanos(birth_mean_tai);
+	let (age_min, age_max) = (now_tai - hi_tai, now_tai - lo_tai);
+	if age_min.as_nanos() < 0 {
+		return Err(Error::new(format!(
+			"the birth interval is not entirely in the past (latest possible birth {} is after now {}): \
              age would be negative",
-            utc_string(hull_hi),
-            utc_string(inp.now.now)
-        )));
-    }
+			utc_string(hull_hi),
+			utc_string(inp.now.now)
+		)));
+	}
 
-    // Uncertainty terms. Independent, so they add in quadrature.
-    let birth_sigma = (resolved.model == Model::Uniform).then(|| birth_var.sqrt());
-    let half_width_ns = (age_max - age_min).as_nanos() as f64 / 2.0;
-    let clock_sigma = match inp.now.status {
-        Status::Synced { max_error } => Some(max_error.as_nanos() as f64 / 3f64.sqrt()),
-        Status::Supplied => Some(0.0),
-        Status::Unsynced | Status::Unknown => None,
-    };
-    let stale = scale::beyond_horizon(inp.now.now);
-    let leap_sigma = if stale { 1e9 / 3f64.sqrt() } else { 0.0 };
-    let terms = vec![
-        Term {
-            name: if birth_sigma.is_some() { "birth interval" } else { "birth zone unknown" },
-            sigma_ns: birth_sigma.or(Some(half_width_ns)),
-            note: match birth_sigma {
-                Some(_) => "recorded precision, modelled uniform".into(),
-                None => "bounds only: half-width of the hull is used for ranking".into(),
-            },
-        },
-        Term {
-            name: "system clock",
-            sigma_ns: clock_sigma,
-            note: match clock_sigma {
-                Some(_) => "kernel maximum error / sqrt(3), or exact if supplied".into(),
-                None => "unbounded: kernel gives no bound".into(),
-            },
-        },
-        Term {
-            name: "leap-second table",
-            sigma_ns: Some(leap_sigma),
-            note: if stale { "PAST VALIDITY HORIZON: a leap second may be missing (1 s bound)".into() } else { "exact within horizon".into() },
-        },
-    ];
-    let sigma_ns = birth_sigma.map(|bs| (bs * bs + clock_sigma.unwrap_or(0.0).powi(2) + leap_sigma.powi(2)).sqrt());
+	// Uncertainty terms. Independent, so they add in quadrature.
+	let birth_sigma = (resolved.model == Model::Uniform).then(|| birth_var.sqrt());
+	let half_width_ns = (age_max - age_min).as_nanos() as f64 / 2.0;
+	let clock_sigma = match inp.now.status {
+		Status::Synced { max_error } => Some(max_error.as_nanos() as f64 / 3f64.sqrt()),
+		Status::Supplied => Some(0.0),
+		Status::Unsynced | Status::Unknown => None,
+	};
+	let stale = scale::beyond_horizon(inp.now.now);
+	let leap_sigma = if stale { 1e9 / 3f64.sqrt() } else { 0.0 };
+	let terms = vec![
+		Term {
+			name: if birth_sigma.is_some() {
+				"birth interval"
+			} else {
+				"birth zone unknown"
+			},
+			sigma_ns: birth_sigma.or(Some(half_width_ns)),
+			note: match birth_sigma {
+				Some(_) => "recorded precision, modelled uniform".into(),
+				None => "bounds only: half-width of the hull is used for ranking".into(),
+			},
+		},
+		Term {
+			name: "system clock",
+			sigma_ns: clock_sigma,
+			note: match clock_sigma {
+				Some(_) => "kernel maximum error / sqrt(3), or exact if supplied".into(),
+				None => "unbounded: kernel gives no bound".into(),
+			},
+		},
+		Term {
+			name: "leap-second table",
+			sigma_ns: Some(leap_sigma),
+			note: if stale {
+				"PAST VALIDITY HORIZON: a leap second may be missing (1 s bound)".into()
+			} else {
+				"exact within horizon".into()
+			},
+		},
+	];
+	let sigma_ns = birth_sigma
+		.map(|bs| (bs * bs + clock_sigma.unwrap_or(0.0).powi(2) + leap_sigma.powi(2)).sqrt());
 
-    let mut out = String::new();
-    let mut put = |label: &str, text: &str| {
-        for (i, l) in text.lines().enumerate() {
-            let _ = writeln!(out, "{:<10}{}", if i == 0 { label } else { "" }, l);
-        }
-    };
+	let mut out = String::new();
+	let mut put = |label: &str, text: &str| {
+		for (i, l) in text.lines().enumerate() {
+			let _ = writeln!(out, "{:<10}{}", if i == 0 { label } else { "" }, l);
+		}
+	};
 
-    // birth
-    put("birth", &format!("{}   [{}]", b.raw, b.rounding_note()));
-    put("", &format!("source: {}", inp.origin));
-    put("", &format!("wall clock [{}, {}) in zone {}", b.lo, b.hi, zone_label(&b.zone)));
-    put("", &format!("instants (UTC) [{}, {})", utc_string(hull_lo), utc_string(hull_hi)));
-    let width_s = resolved.total_width_ns() as f64 / 1e9;
-    put(
-        "",
-        &match birth_sigma {
-            Some(s) => format!(
-                "model: uniform over {} piece(s), total width {} s, u = {} s",
-                resolved.pieces.len(),
-                trim_num(width_s),
-                sig2(s / 1e9)
-            ),
-            None => "model: bounds only; no distribution is justified".into(),
-        },
-    );
-    for n in &resolved.notes {
-        put("", &format!("note: {n}"));
-    }
+	// birth
+	put("birth", &format!("{}   [{}]", b.raw, b.rounding_note()));
+	put("", &format!("source: {}", inp.origin));
+	put(
+		"",
+		&format!(
+			"wall clock [{}, {}) in zone {}",
+			b.lo,
+			b.hi,
+			zone_label(&b.zone)
+		),
+	);
+	put(
+		"",
+		&format!(
+			"instants (UTC) [{}, {})",
+			utc_string(hull_lo),
+			utc_string(hull_hi)
+		),
+	);
+	let width_s = resolved.total_width_ns() as f64 / 1e9;
+	put(
+		"",
+		&match birth_sigma {
+			Some(s) => format!(
+				"model: uniform over {} piece(s), total width {} s, u = {} s",
+				resolved.pieces.len(),
+				trim_num(width_s),
+				sig2(s / 1e9)
+			),
+			None => "model: bounds only; no distribution is justified".into(),
+		},
+	);
+	for n in &resolved.notes {
+		put("", &format!("note: {n}"));
+	}
 
-    // now
-    let status = match inp.now.status {
-        Status::Synced { max_error } => format!("synced, kernel max error \u{b1}{} s", max_error.as_secs_f64()),
-        Status::Unsynced => "UNSYNCED: kernel reports no time source; no error bound".into(),
-        Status::Unknown => "sync state unknown; no error bound".into(),
-        Status::Supplied => "supplied with --at-posix; not read from the clock".into(),
-    };
-    put("now", &format!("{}   [{}]", utc_string(inp.now.now), status));
-    put(
-        "leap",
-        &format!("TAI-UTC = {} s now   ({})", scale::tai_minus_utc(inp.now.now)?, scale::SOURCE),
-    );
-    if stale {
-        put("", "WARNING: the leap-second table is past its validity horizon; the age may be off by whole seconds.");
-    }
+	// now
+	let status = match inp.now.status {
+		Status::Synced { max_error } => format!(
+			"synced, kernel max error \u{b1}{} s",
+			max_error.as_secs_f64()
+		),
+		Status::Unsynced => "UNSYNCED: kernel reports no time source; no error bound".into(),
+		Status::Unknown => "sync state unknown; no error bound".into(),
+		Status::Supplied => "supplied with --at-posix; not read from the clock".into(),
+	};
+	put(
+		"now",
+		&format!("{}   [{}]", utc_string(inp.now.now), status),
+	);
+	put(
+		"leap",
+		&format!(
+			"TAI-UTC = {} s now   ({})",
+			scale::tai_minus_utc(inp.now.now)?,
+			scale::SOURCE
+		),
+	);
+	if stale {
+		put("", "WARNING: the leap-second table is past its validity horizon; the age may be off by whole seconds.");
+	}
 
-    // age
-    let age_line = match sigma_ns {
-        Some(s) => format!("{} s", fmt_ns_pm(age_mean.as_nanos(), s)),
-        None => format!(
-            "between {} and {} s (bounds only)",
-            fmt_ns_exact(age_min.as_nanos()),
-            fmt_ns_exact(age_max.as_nanos())
-        ),
-    };
-    put("age (SI)", &age_line);
+	// age
+	let age_line = match sigma_ns {
+		Some(s) => format!("{} s", fmt_ns_pm(age_mean.as_nanos(), s)),
+		None => format!(
+			"between {} and {} s (bounds only)",
+			fmt_ns_exact(age_min.as_nanos()),
+			fmt_ns_exact(age_max.as_nanos())
+		),
+	};
+	put("age (SI)", &age_line);
 
-    // dominant
-    let mut ranked: Vec<&Term> = terms.iter().filter(|t| t.sigma_ns.is_some()).collect();
-    ranked.sort_by(|a, c| c.sigma_ns.partial_cmp(&a.sigma_ns).unwrap());
-    let fmt_sec = |ns: f64| format!("{} s", sig2(ns / 1e9));
-    let mut dom = ranked.iter().map(|t| format!("{} ({})", t.name, fmt_sec(t.sigma_ns.unwrap()))).collect::<Vec<_>>().join(" > ");
-    if clock_sigma.is_none() {
-        dom += "; system clock is unbounded";
-    }
-    put("dominant", &dom);
+	// dominant
+	let mut ranked: Vec<&Term> = terms.iter().filter(|t| t.sigma_ns.is_some()).collect();
+	ranked.sort_by(|a, c| c.sigma_ns.partial_cmp(&a.sigma_ns).unwrap());
+	let fmt_sec = |ns: f64| format!("{} s", sig2(ns / 1e9));
+	let mut dom = ranked
+		.iter()
+		.map(|t| format!("{} ({})", t.name, fmt_sec(t.sigma_ns.unwrap())))
+		.collect::<Vec<_>>()
+		.join(" > ");
+	if clock_sigma.is_none() {
+		dom += "; system clock is unbounded";
+	}
+	put("dominant", &dom);
 
-    // year definitions
-    let sigma_s = sigma_ns.map(|s| s / 1e9);
-    let mid_epoch = Posix::from_nanos((birth_mean_posix + inp.now.now.nanos()) / 2);
-    if !inp.measures.is_empty() {
-        let mut lines = String::new();
-        for d in &inp.measures {
-            let l = d.length_seconds(mid_epoch);
-            let v = d.count(age_mean, mid_epoch);
-            let val = match sigma_s {
-                Some(s) => fmt_pm(v, s / l),
-                None => format!("{} (bounds, no distribution)", fmt_pm(v, half_width_ns / 1e9 / l)),
-            };
-            let _ = writeln!(lines, "{:<17}{} {}   [{} d; {}]", d.name, val, d.unit, trim_num(l / 86_400.0), d.provenance);
-        }
-        let yrs: Vec<&&Definition> = inp.measures.iter().filter(|d| d.is_year()).collect();
-        for (i, a) in yrs.iter().enumerate() {
-            for c in &yrs[i + 1..] {
-                let gap = measures::anniversary_gap_seconds(age_mean, a.length_seconds(mid_epoch), c.length_seconds(mid_epoch));
-                let verdict = match sigma_s {
-                    Some(s) if gap > 3.0 * s => format!("{:.1} sigma: resolvable", gap / s),
-                    Some(s) => format!("{:.1} sigma: not resolvable", gap / s),
-                    None if gap > (age_max - age_min).as_secs_f64() => "exceeds the bounds: resolvable".into(),
-                    None => "within the bounds: not resolvable".into(),
-                };
-                let _ = writeln!(lines, "  {} vs {}: anniversaries differ by {:.0} s ({})", a.id, c.id, gap, verdict);
-            }
-        }
-        put("measures", lines.trim_end());
-    }
+	// year definitions
+	let sigma_s = sigma_ns.map(|s| s / 1e9);
+	let mid_epoch = Posix::from_nanos((birth_mean_posix + inp.now.now.nanos()) / 2);
+	if !inp.measures.is_empty() {
+		let mut lines = String::new();
+		for d in &inp.measures {
+			let l = d.length_seconds(mid_epoch);
+			let v = d.count(age_mean, mid_epoch);
+			let val = match sigma_s {
+				Some(s) => fmt_pm(v, s / l),
+				None => format!(
+					"{} (bounds, no distribution)",
+					fmt_pm(v, half_width_ns / 1e9 / l)
+				),
+			};
+			let _ = writeln!(
+				lines,
+				"{:<17}{} {}   [{} d; {}]",
+				d.name,
+				val,
+				d.unit,
+				trim_num(l / 86_400.0),
+				d.provenance
+			);
+		}
+		let yrs: Vec<&&Definition> = inp.measures.iter().filter(|d| d.is_year()).collect();
+		for (i, a) in yrs.iter().enumerate() {
+			for c in &yrs[i + 1..] {
+				let gap = measures::anniversary_gap_seconds(
+					age_mean,
+					a.length_seconds(mid_epoch),
+					c.length_seconds(mid_epoch),
+				);
+				let verdict = match sigma_s {
+					Some(s) if gap > 3.0 * s => format!("{:.1} sigma: resolvable", gap / s),
+					Some(s) => format!("{:.1} sigma: not resolvable", gap / s),
+					None if gap > (age_max - age_min).as_secs_f64() => {
+						"exceeds the bounds: resolvable".into()
+					}
+					None => "within the bounds: not resolvable".into(),
+				};
+				let _ = writeln!(
+					lines,
+					"  {} vs {}: anniversaries differ by {:.0} s ({})",
+					a.id, c.id, gap, verdict
+				);
+			}
+		}
+		put("measures", lines.trim_end());
+	}
 
-    // calendar
-    let tz = match &inp.cal_zone {
-        Some(n) => calendar::zone_by_name(n)?,
-        None => calendar::system_zone(),
-    };
-    let tz_label = inp.cal_zone.clone().or_else(|| tz.iana_name().map(String::from)).unwrap_or_else(|| "the machine's local zone".into());
-    let unit = calendar::honest_unit(sigma_s.unwrap_or(half_width_ns / 1e9));
-    let cal = calendar::summarize(
-        hull_lo,
-        Posix::from_nanos(birth_mean_posix),
-        Posix::from_nanos(hull_hi.nanos() - 1),
-        inp.now.now,
-        &tz,
-        unit,
-    )?;
-    put("calendar", &format!("{}   in zone {}\n{}", cal.describe(), tz_label, cal.years_line()));
-    put("ut1", "not applied: this is a UTC-based age; |UT1-UTC| < 0.9 s by construction of UTC");
+	// calendar
+	let tz = match &inp.cal_zone {
+		Some(n) => calendar::zone_by_name(n)?,
+		None => calendar::system_zone(),
+	};
+	let tz_label = inp
+		.cal_zone
+		.clone()
+		.or_else(|| tz.iana_name().map(String::from))
+		.unwrap_or_else(|| "the machine's local zone".into());
+	let unit = calendar::honest_unit(sigma_s.unwrap_or(half_width_ns / 1e9));
+	let cal = calendar::summarize(
+		hull_lo,
+		Posix::from_nanos(birth_mean_posix),
+		Posix::from_nanos(hull_hi.nanos() - 1),
+		inp.now.now,
+		&tz,
+		unit,
+	)?;
+	put(
+		"calendar",
+		&format!(
+			"{}   in zone {}\n{}",
+			cal.describe(),
+			tz_label,
+			cal.years_line()
+		),
+	);
+	put(
+		"ut1",
+		"not applied: this is a UTC-based age; |UT1-UTC| < 0.9 s by construction of UTC",
+	);
 
-    if inp.budget {
-        let mut t = String::from("error budget (standard uncertainties):\n");
-        for term in &terms {
-            let v = term.sigma_ns.map(|s| fmt_sec(s)).unwrap_or_else(|| "unbounded".into());
-            let _ = writeln!(t, "  {:<20}{:<14}{}", term.name, v, term.note);
-        }
-        t.push_str("  not modelled        minutes       which moment counts as 'birth' (first breath, delivery, ...)\n");
-        t.push_str("  not applied         < 0.9 s       UT1-UTC (rotation-based age needs IERS data)\n");
-        t.push_str("  not applied         ~0.4 s/20 y   relativistic TCG-TT drift, only in a chosen frame");
-        put("budget", &t);
-    }
-    drop(put);
-    Ok(Computed { age_mean, age_min, age_max, sigma_ns, text: out })
+	if inp.budget {
+		let mut t = String::from("error budget (standard uncertainties):\n");
+		for term in &terms {
+			let v = term
+				.sigma_ns
+				.map(|s| fmt_sec(s))
+				.unwrap_or_else(|| "unbounded".into());
+			let _ = writeln!(t, "  {:<20}{:<14}{}", term.name, v, term.note);
+		}
+		t.push_str("  not modelled        minutes       which moment counts as 'birth' (first breath, delivery, ...)\n");
+		t.push_str(
+			"  not applied         < 0.9 s       UT1-UTC (rotation-based age needs IERS data)\n",
+		);
+		t.push_str(
+			"  not applied         ~0.4 s/20 y   relativistic TCG-TT drift, only in a chosen frame",
+		);
+		put("budget", &t);
+	}
+	drop(put);
+	Ok(Computed {
+		age_mean,
+		age_min,
+		age_max,
+		sigma_ns,
+		text: out,
+	})
 }
 
 fn trim_num(d: f64) -> String {
-    let s = format!("{d:.9}");
-    s.trim_end_matches('0').trim_end_matches('.').to_string()
+	let s = format!("{d:.9}");
+	s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
 impl Birth {
-    fn rounding_note(&self) -> String {
-        let m = match self.rounding {
-            crate::birth::Rounding::Nearest => "rounded: true time within half a unit",
-            crate::birth::Rounding::Floor => "labels a span: true time within the unit",
-        };
-        format!("{}{}", m, if self.rounding_explicit { ", x-round explicit" } else { ", default for this precision" })
-    }
+	fn rounding_note(&self) -> String {
+		let m = match self.rounding {
+			crate::birth::Rounding::Nearest => "rounded: true time within half a unit",
+			crate::birth::Rounding::Floor => "labels a span: true time within the unit",
+		};
+		format!(
+			"{}{}",
+			m,
+			if self.rounding_explicit {
+				", x-round explicit"
+			} else {
+				", default for this precision"
+			}
+		)
+	}
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+	use super::*;
 
-    #[test]
-    fn gum_digits_cut_the_value_to_the_uncertainty() {
-        assert_eq!(fmt_pm(27.123_456_78, 0.000_033), "27.123457 \u{b1} 0.000033");
-        assert_eq!(fmt_pm(870_123_456.7, 1039.0), "870123500 \u{b1} 1000");
-        assert_eq!(fmt_pm(12.3456, 0.0), "12.3456");
-    }
+	#[test]
+	fn gum_digits_cut_the_value_to_the_uncertainty() {
+		assert_eq!(
+			fmt_pm(27.123_456_78, 0.000_033),
+			"27.123457 \u{b1} 0.000033"
+		);
+		assert_eq!(fmt_pm(870_123_456.7, 1039.0), "870123500 \u{b1} 1000");
+		assert_eq!(fmt_pm(12.3456, 0.0), "12.3456");
+	}
 
-    #[test]
-    fn exact_ns_formatting_keeps_integer_digits() {
-        // 870 123 456.789 s +- 1039 s: round to hundreds of seconds, in integers.
-        assert_eq!(fmt_ns_pm(870_123_456_789_000_000, 1.039e12), "870123500 \u{b1} 1000");
-        // Sub-second uncertainty keeps ns-exact digits that f64 could not.
-        assert_eq!(fmt_ns_pm(1_800_000_000_123_456_789, 2.9e-1 * 1e9), "1800000000.12 \u{b1} 0.29");
-    }
+	#[test]
+	fn exact_ns_formatting_keeps_integer_digits() {
+		// 870 123 456.789 s +- 1039 s: round to hundreds of seconds, in integers.
+		assert_eq!(
+			fmt_ns_pm(870_123_456_789_000_000, 1.039e12),
+			"870123500 \u{b1} 1000"
+		);
+		// Sub-second uncertainty keeps ns-exact digits that f64 could not.
+		assert_eq!(
+			fmt_ns_pm(1_800_000_000_123_456_789, 2.9e-1 * 1e9),
+			"1800000000.12 \u{b1} 0.29"
+		);
+	}
 
-    #[test]
-    fn mixture_of_one_piece_is_uniform() {
-        let (mean, var) = mixture(&[(0, 3_600_000_000_000)]);
-        assert_eq!(mean, 1_800_000_000_000);
-        // variance of uniform of width w is w^2/12; sigma = 1039.2 s for w = 3600 s
-        assert!(((var.sqrt() / 1e9) - 1039.23).abs() < 0.01);
-    }
+	#[test]
+	fn mixture_of_one_piece_is_uniform() {
+		let (mean, var) = mixture(&[(0, 3_600_000_000_000)]);
+		assert_eq!(mean, 1_800_000_000_000);
+		// variance of uniform of width w is w^2/12; sigma = 1039.2 s for w = 3600 s
+		assert!(((var.sqrt() / 1e9) - 1039.23).abs() < 0.01);
+	}
 
-    #[test]
-    fn mixture_of_two_pieces_accounts_for_their_separation() {
-        let (mean, var) = mixture(&[(0, 10), (100, 110)]);
-        assert_eq!(mean, 55);
-        let single = 100.0 / 12.0;
-        assert!(var > single * 100.0, "separation inflates variance");
-    }
+	#[test]
+	fn mixture_of_two_pieces_accounts_for_their_separation() {
+		let (mean, var) = mixture(&[(0, 10), (100, 110)]);
+		assert_eq!(mean, 55);
+		let single = 100.0 / 12.0;
+		assert!(var > single * 100.0, "separation inflates variance");
+	}
 }

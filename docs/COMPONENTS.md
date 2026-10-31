@@ -10,3 +10,5 @@ is removed. Rows are added in the same commit that adds the component (rule R1).
 | `time.rs` | module | exact integer instants; labels cannot be subtracted | f64, i64 ns, plain i128 | silent precision and leap-second bugs | 0002 |
 | `jiff` | dependency | historical zone rules and calendar arithmetic | hand-rolled tzdb, chrono | no zone support | 0001 |
 | `libc` | dependency | `clock_gettime`, `adjtimex` | `nix`, `rustix` | no kernel error bound | 0001 |
+| `civil.rs` | module | exact proleptic-Gregorian arithmetic and the zone-less `Naive` wall-clock type | jiff civil types (ties core logic to a dependency) | cannot hold the birth interval before zones apply | 0003 |
+| `birth.rs` | module | partial-ISO parse; granularity-derived intervals; rounding modes | per-field rounding; point plus precision | each precision needs a special case | 0003 |

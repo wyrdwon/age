@@ -2,5 +2,7 @@
 //! honest uncertainty. Start with `docs/README.md` for how the project is
 //! documented, and `docs/DESIGN.md` for the map of how the pieces fit.
 
+pub mod birth;
+pub mod civil;
 pub mod error;
 pub mod time;

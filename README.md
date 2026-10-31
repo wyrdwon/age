@@ -4,12 +4,13 @@ Report how old you are, in SI seconds, with an uncertainty you can trust.
 
 Subtracting two dates is easy. Doing it *correctly* is not: your birth time is
 only known to some precision, "a year" has at least four defensible lengths,
-POSIX timestamps silently ignore leap seconds, and the timezone you were born
-in is not the one you are in now. This tool treats those as the actual problem.
-It never reports more digits than the uncertainty supports, and it names the
+POSIX timestamps silently ignore leap seconds, and the timezone you were born in
+is not the one you are in now. This tool treats those as the actual problem. It
+never reports more digits than the uncertainty supports, and it names the
 dominant source of error in every report.
 
-**Status:** working; `git log` is the build order (each commit is one design step).
+**Status:** working; `git log` is the build order (each commit is one design
+step).
 
 ## Use
 
@@ -22,20 +23,20 @@ age --help                                    # full birth syntax
 
 The birth string is a partial ISO timestamp plus the zone it was recorded in.
 `[x-round=nearest]` means the record was rounded; `[x-round=floor]` means it
-labels a span. Put your default on one line in `~/.config/age/birth`; it is never
-compiled in.
+labels a span. Put your default on one line in `~/.config/age/birth`; it is
+never compiled in.
 
 ## Where to start reading
 
-| If you want to...                         | Read                      |
-|-------------------------------------------|---------------------------|
-| understand the time concepts from scratch | `docs/PRIMER.md`          |
-| see how the design fits together          | `docs/DESIGN.md`          |
-| audit one decision and its alternatives   | `docs/decisions/`         |
-| know why each component/dependency exists | `docs/COMPONENTS.md`      |
-| look up a term                            | `docs/GLOSSARY.md`        |
-| see which check backs which claim         | `docs/TESTING.md`         |
-| know how docs and commits are kept honest | `docs/README.md`          |
+  | If you want to...                           | Read                        |
+  | ------------------------------------------- | --------------------------- |
+  | understand the time concepts from scratch   | `docs/PRIMER.md`            |
+  | see how the design fits together            | `docs/DESIGN.md`            |
+  | audit one decision and its alternatives     | `docs/decisions/`           |
+  | know why each component/dependency exists   | `docs/COMPONENTS.md`        |
+  | look up a term                              | `docs/GLOSSARY.md`          |
+  | see which check backs which claim           | `docs/TESTING.md`           |
+  | know how docs and commits are kept honest   | `docs/README.md`            |
 
 ## Build
 

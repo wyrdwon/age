@@ -1,17 +1,20 @@
 # Design
 
-This is the map. Detailed reasoning lives in `decisions/`; concepts in `PRIMER.md`.
+This is the map. Detailed reasoning lives in `decisions/`; concepts in
+`PRIMER.md`.
 
 ## 1. Purpose and invariants
 
 Report elapsed time since a birth instant, with an honest uncertainty.
 
-- **I1** SI seconds are the invariant. Every other unit is a labelled, derived view.
+- **I1** SI seconds are the invariant. Every other unit is a labelled, derived
+  view.
 - **I2** A birth is an interval with a stated distribution, not a point.
 - **I3** Never print more digits than the uncertainty supports (GUM convention).
 - **I4** No timezone is baked into code. Zone is a field of the datum.
 - **I5** Every report names its dominant error term.
-- **I6** Instants are integers (nanoseconds). Floats appear only in derived statistics.
+- **I6** Instants are integers (nanoseconds). Floats appear only in derived
+  statistics.
 
 ## 2. Pipeline
 
@@ -54,16 +57,16 @@ personal data. Precedence: CLI argument, then env, then file.
 
 ## 4. Error budget
 
-| Term | Magnitude | Handled by |
-|---|---|---|
-| Birth rounding (hour) | ±1800 s, u ≈ 1039 s | modelled (ADR 0003) |
-| Unknown zone | up to 26 h wide | bounds only (ADR 0004) |
-| "Which moment is birth?" | minutes | **not modelled**, documented |
-| Year-definition spread | ≈ 2e-5 × age (Greg vs Jul) | reported per pair (ADR 0007) |
-| Leap-second bookkeeping | exact, whole seconds | table + validity horizon (ADR 0006) |
-| UT1 − UTC | < 0.9 s by construction | bounded, not computed (ADR 0011) |
-| System clock | ms to s | read from kernel (ADR 0009) |
-| Relativistic (TCG − TT) | ≈ 0.4 s per 20 y, only in a chosen frame | non-goal (ADR 0011) |
+  | Term                     | Magnitude                                | Handled by                          |
+  | ---                      | ---                                      | ---                                 |
+  | Birth rounding (hour)    | ±1800 s, u ≈ 1039 s                      | modelled (ADR 0003)                 |
+  | Unknown zone             | up to 26 h wide                          | bounds only (ADR 0004)              |
+  | "Which moment is birth?" | minutes                                  | **not modelled**, documented        |
+  | Year-definition spread   | ≈ 2e-5 × age (Greg vs Jul)               | reported per pair (ADR 0007)        |
+  | Leap-second bookkeeping  | exact, whole seconds                     | table + validity horizon (ADR 0006) |
+  | UT1 − UTC                | < 0.9 s by construction                  | bounded, not computed (ADR 0011)    |
+  | System clock             | ms to s                                  | read from kernel (ADR 0009)         |
+  | Relativistic (TCG − TT)  | ≈ 0.4 s per 20 y, only in a chosen frame | non-goal (ADR 0011)                 |
 
 ## 5. How this design could be wrong
 
@@ -73,7 +76,8 @@ personal data. Precedence: CLI argument, then env, then file.
 - tzdata encodes the *legal* clock, not the clock the hospital used.
 - A uniform distribution understates tails if the record was a rough guess.
 - Calendar-age conventions differ by culture and law; ours is anniversary-based.
-- A stale leap table shifts results by whole seconds (mitigated by the horizon warning).
+- A stale leap table shifts results by whole seconds (mitigated by the horizon
+  warning).
 
 ## 6. Non-goals (for now)
 
@@ -81,16 +85,16 @@ Network time, relativistic frames, pre-1972 UTC, multi-person support.
 
 ## 7. Index: module to decision
 
-| Module | Responsibility | Decision |
-|---|---|---|
-| (whole project) | language, dependencies | 0001 |
-| `error.rs` | single human-facing error type | 0001 |
-| `time.rs` | `Duration`, `Posix`, `Tai` newtypes | 0002 |
-| `civil.rs`, `birth.rs` | parsing, rounding, civil interval | 0003 |
-| `zone.rs` | zone is data; civil interval to instant pieces | 0004, 0005 |
-| `scale.rs` | leap table, Posix to Tai, validity horizon | 0006 |
-| `measures.rs` | year definitions | 0007 |
-| `calendar.rs` | anniversary-based age | 0008 |
-| `clock.rs` | read now and its error bound | 0009 |
-| `report.rs`, `config.rs`, `main.rs` | uncertainty combination and formatting, config precedence, CLI | 0010 |
-| (non-goals) | UT1, relativity, network time | 0011 |
+  | Module                              | Responsibility                                                 | Decision   |
+  | ---                                 | ---                                                            | ---        |
+  | (whole project)                     | language, dependencies                                         | 0001       |
+  | `error.rs`                          | single human-facing error type                                 | 0001       |
+  | `time.rs`                           | `Duration`, `Posix`, `Tai` newtypes                            | 0002       |
+  | `civil.rs`, `birth.rs`              | parsing, rounding, civil interval                              | 0003       |
+  | `zone.rs`                           | zone is data; civil interval to instant pieces                 | 0004, 0005 |
+  | `scale.rs`                          | leap table, Posix to Tai, validity horizon                     | 0006       |
+  | `measures.rs`                       | year definitions                                               | 0007       |
+  | `calendar.rs`                       | anniversary-based age                                          | 0008       |
+  | `clock.rs`                          | read now and its error bound                                   | 0009       |
+  | `report.rs`, `config.rs`, `main.rs` | uncertainty combination and formatting, config precedence, CLI | 0010       |
+  | (non-goals)                         | UT1, relativity, network time                                  | 0011       |

@@ -14,7 +14,8 @@ project. Terms in *italics* are in `GLOSSARY.md`.
    a moment in time.
 3. **Which year?** If the answer is "27.6 years", which *year* is that?
 
-Each is a source of error you can write down and bound. That is the whole project.
+Each is a source of error you can write down and bound. That is the whole
+project.
 
 ## 2. The second
 
@@ -32,13 +33,13 @@ not be uniform. Atomic time (**TAI**) is uniform but drifts away from the Sun.
 
 ## 4. The time scales, in one table
 
-| Scale | What it counts | Uniform? | Maintained by |
-|---|---|---|---|
-| **TAI** | SI seconds from an atomic-clock ensemble | yes | BIPM |
-| **UTC** | TAI shifted by a whole number of seconds (leap seconds), kept within 0.9 s of UT1 | no (steps) | BIPM + IERS |
-| **UT1** | Earth's rotation angle expressed as time | no | IERS |
-| **TT** | TAI + 32.184 s; idealised time at sea level | yes | convention |
-| **POSIX time** | a counter that pretends every UTC day has 86,400 s | no | the OS |
+  | Scale          | What it counts                                                                    | Uniform?   | Maintained by |
+  | ---            | ---                                                                               | ---        | ---           |
+  | **TAI**        | SI seconds from an atomic-clock ensemble                                          | yes        | BIPM          |
+  | **UTC**        | TAI shifted by a whole number of seconds (leap seconds), kept within 0.9 s of UT1 | no (steps) | BIPM + IERS   |
+  | **UT1**        | Earth's rotation angle expressed as time                                          | no         | IERS          |
+  | **TT**         | TAI + 32.184 s; idealised time at sea level                                       | yes        | convention    |
+  | **POSIX time** | a counter that pretends every UTC day has 86,400 s                                | no         | the OS        |
 
 TAI − UTC is 37 s today (since 2017-01-01).
 
@@ -66,10 +67,11 @@ POSIX (`time_t`, `Date.now()`, `CLOCK_REALTIME`) gives each UTC day exactly
 86,400 seconds, so a leap second has no number of its own. Example:
 `2016-12-31T23:59:59Z` and `2017-01-01T00:00:00Z` differ by 1 s in POSIX but by
 **2 SI seconds** in reality. A naive `now - birth` for someone born around 2000
-is about 5 seconds short (five leap seconds since 2000), enough to matter at second-level precision.
+is about 5 seconds short (five leap seconds since 2000), enough to matter at
+second-level precision.
 
-**Consequence:** our code distinguishes a `Posix` label from a `Tai` count in the
-type system, and only `Tai` values can be subtracted.
+**Consequence:** our code distinguishes a `Posix` label from a `Tai` count in
+the type system, and only `Tai` values can be subtracted.
 
 ## 7. Wall-clock time
 
@@ -77,8 +79,8 @@ A birth certificate records a *local* reading ("09:00"). To get an instant you
 need the zone's rules *as they were then*. The IANA tz database encodes these
 rules, historically. Two traps:
 
-- **Fold:** when clocks go back, a reading like 03:30 happens twice. One reading,
-  two instants.
+- **Fold:** when clocks go back, a reading like 03:30 happens twice. One
+  reading, two instants.
 - **Gap:** when clocks go forward, a reading like 03:30 never happens.
 
 Also: the zone you were *born* in is data about you, not about your computer.
@@ -86,12 +88,12 @@ Using the machine's zone silently is a bug.
 
 ## 8. "Year" has at least four lengths
 
-| Definition | Length (days) | What it is |
-|---|---|---|
-| Gregorian | 365.2425 exactly | the civil calendar's leap rule averaged over 400 years |
-| Julian | 365.25 exactly | the older calendar's rule |
-| Tropical | about 365.24219 | seasons to seasons (equinox to equinox), slowly changing |
-| Sidereal | about 365.25636 | Earth around the Sun relative to the stars |
+  | Definition | Length (days)    | What it is                                               |
+  | ---        | ---              | ---                                                      |
+  | Gregorian  | 365.2425 exactly | the civil calendar's leap rule averaged over 400 years   |
+  | Julian     | 365.25 exactly   | the older calendar's rule                                |
+  | Tropical   | about 365.24219  | seasons to seasons (equinox to equinox), slowly changing |
+  | Sidereal   | about 365.25636  | Earth around the Sun relative to the stars               |
 
 (The anomalistic year, perihelion to perihelion, is about 365.25964.) At age 20
 the Gregorian and Julian counts differ by roughly 13,000 s, several times larger
@@ -109,8 +111,8 @@ distribution*). A uniform distribution of half-width `a` has standard deviation
 `a/√3`. For ±1800 s that is about 1039 s.
 
 The international convention for reporting (*GUM*) is: round the uncertainty to
-about two significant digits, then print the value to the same decimal place.
-A number like `870123456.789 ± 1000 s` is wrong because the last digits are
+about two significant digits, then print the value to the same decimal place. A
+number like `870123456.789 ± 1000 s` is wrong because the last digits are
 fiction. This tool cuts them off.
 
 ## 10. Reading list

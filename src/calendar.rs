@@ -42,14 +42,18 @@ fn span_between(birth: Posix, now: Posix, tz: &TimeZone) -> Result<Span> {
         .map_err(|e| Error::new(format!("calendar arithmetic: {e}")))
 }
 
-/// Finest unit that is not finer than the uncertainty: printing seconds when
-/// the birth is uncertain to 17 minutes would be false precision.
+/// Finest unit that does not claim more than the uncertainty supports. The
+/// uncertainty is written to two significant digits (GUM), so its last digit has
+/// place value `p`; we show the smallest unit whose length is at least `p`.
+/// Example: u = 1039 s has last place 100 s, so minutes would overstate and the
+/// answer stops at hours.
 pub fn honest_unit(sigma_seconds: f64) -> Unit {
-    [(86_400.0, Unit::Day), (3_600.0, Unit::Hour), (60.0, Unit::Minute)]
+    let place = if sigma_seconds > 0.0 { 10f64.powi(sigma_seconds.log10().floor() as i32 - 1) } else { 0.0 };
+    [(1.0, Unit::Second), (60.0, Unit::Minute), (3_600.0, Unit::Hour)]
         .iter()
-        .find(|(len, _)| sigma_seconds >= *len)
+        .find(|(len, _)| *len >= place)
         .map(|(_, u)| *u)
-        .unwrap_or(Unit::Second)
+        .unwrap_or(Unit::Day)
 }
 
 /// `older`/`younger` are the extremes of the birth interval (earliest and
@@ -139,9 +143,10 @@ mod tests {
 
     #[test]
     fn honest_unit_is_never_finer_than_the_uncertainty() {
-        assert_eq!(honest_unit(1039.0), Unit::Minute);
+        assert_eq!(honest_unit(1039.0), Unit::Hour); // last place 100 s
         assert_eq!(honest_unit(0.3), Unit::Second);
-        assert_eq!(honest_unit(5_000.0), Unit::Hour);
+        assert_eq!(honest_unit(30.0), Unit::Second);
+        assert_eq!(honest_unit(500.0), Unit::Minute); // last place 10 s
         assert_eq!(honest_unit(200_000.0), Unit::Day);
     }
 }

@@ -92,5 +92,5 @@ Network time, relativistic frames, pre-1972 UTC, multi-person support.
 | `measures.rs` | year definitions | 0007 |
 | `calendar.rs` | anniversary-based age | 0008 |
 | `clock.rs` | read now and its error bound | 0009 |
-| `report.rs`, `main.rs` | uncertainty formatting, CLI, config | 0010 |
+| `report.rs`, `config.rs`, `main.rs` | uncertainty combination and formatting, config precedence, CLI | 0010 |
 | (non-goals) | UT1, relativity, network time | 0011 |

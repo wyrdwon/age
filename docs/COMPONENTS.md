@@ -17,3 +17,7 @@ is removed. Rows are added in the same commit that adds the component (rule R1).
 | `measures.rs` | module | labelled table of year definitions, anniversary-gap between pairs | one "canonical" year | a hidden hours-sized choice in every answer | 0007 |
 | `clock.rs` | module | read "now" plus the kernel's own sync state and error bound (only `unsafe` in the project) | network time; `CLOCK_TAI` | clock error becomes an invisible assumption | 0009 |
 | `calendar.rs` | module | anniversary-based Y/M/D age in an explicit observing zone, with "N or N+1" near a birthday | deriving it from SI seconds | the everyday meaning of age is missing or silently zone-dependent | 0008 |
+| `config.rs` | module | birth default from argument, `$AGE_BIRTH`, or config file; testable precedence | compiled-in constant (personal data in repo) | no default birth | 0010 |
+| `report.rs` | module | statistics, GUM digit rule, dominant term, text report | print raw floats | false precision and hidden error terms | 0010 |
+| `main.rs` | binary | flags, help, exit codes (hand-parsed) | `clap` (dependency tree for six flags) | no front end | 0010 |
+| `tests/cli.rs` | tests | black-box checks incl. an independent Python calculation | unit tests only | end-to-end claims unverified | 0010 |

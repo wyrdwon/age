@@ -9,7 +9,21 @@ in is not the one you are in now. This tool treats those as the actual problem.
 It never reports more digits than the uncertainty supports, and it names the
 dominant source of error in every report.
 
-**Status:** under construction; see `git log` (each commit is one design step).
+**Status:** working; `git log` is the build order (each commit is one design step).
+
+## Use
+
+```
+age 'YYYY-MM-DDTHH[:mm[:ss]][Area/Location]'          # placeholder birth; zone is mandatory
+age                                           # uses $AGE_BIRTH or ~/.config/age/birth
+age --measures all --budget --cal-zone Pacific/Auckland
+age --help                                    # full birth syntax
+```
+
+The birth string is a partial ISO timestamp plus the zone it was recorded in.
+`[x-round=nearest]` means the record was rounded; `[x-round=floor]` means it
+labels a span. Put your default on one line in `~/.config/age/birth`; it is never
+compiled in.
 
 ## Where to start reading
 

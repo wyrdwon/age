@@ -69,8 +69,8 @@ pub const TROPICAL: Definition = Definition {
     kind: Kind::Empirical,
     days: 365.242_189_669_8,
     drift_days_per_century: -6.153_59e-6,
-    provenance: "mean, equinox to equinox; 365.2421896698 d at J2000, -0.0000061536 d/century \
-                 (Laskar-style polynomial as tabulated in the Astronomical Almanac / Wikipedia)",
+    provenance: "mean, equinox to equinox; 365.2421896698 d at J2000, -6.2e-6 d/century \
+                 (Laskar polynomial as tabulated in the Astronomical Almanac)",
 };
 pub const SIDEREAL: Definition = Definition {
     id: "sidereal",

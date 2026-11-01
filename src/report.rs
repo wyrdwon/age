@@ -33,35 +33,7 @@ pub struct Inputs<'a> {
 
 // ---------- number formatting (GUM) ----------
 
-/// Comma-group the integer part of one formatted number when it has 4+ digits
-/// (docs/decisions/0012). Anything not shaped `[-]digits[.digits]` is returned
-/// unchanged; the fraction is never grouped.
-pub fn group_digits(num: &str) -> String {
-	let (sign, rest) = match num.strip_prefix('-') {
-		Some(r) => ("-", r),
-		None => ("", num),
-	};
-	let (int, frac) = match rest.split_once('.') {
-		Some((i, f)) => (i, Some(f)),
-		None => (rest, None),
-	};
-	let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
-	if !digits(int) || frac.is_some_and(|f| !digits(f)) || int.len() < 4 {
-		return num.to_string();
-	}
-	let mut out = String::from(sign);
-	for (i, c) in int.chars().enumerate() {
-		if i > 0 && (int.len() - i) % 3 == 0 {
-			out.push(',');
-		}
-		out.push(c);
-	}
-	if let Some(f) = frac {
-		out.push('.');
-		out.push_str(f);
-	}
-	out
-}
+pub use crate::render::group_digits;
 
 fn last_digit_exp(u: f64) -> i32 {
 	u.log10().floor() as i32 - 1 // exponent of the last of two significant digits
@@ -252,15 +224,18 @@ fn headline_dominant(terms: &[Term], bounds_only: bool) -> String {
 			clauses.push("rest <1%".into());
 		}
 	}
-	if terms.iter().any(|t| t.sigma_ns.is_none()) {
-		clauses.push(CLOCK_UNBOUNDED.into());
-	}
 	let mut line = clauses.join(" \u{b7} ");
 	if bounds_only {
 		if !line.is_empty() {
 			line.push(' ');
 		}
 		line.push_str("(bounds, no distribution)");
+	}
+	if terms.iter().any(|t| t.sigma_ns.is_none()) {
+		if !line.is_empty() {
+			line.push_str(" \u{b7} ");
+		}
+		line.push_str(CLOCK_UNBOUNDED);
 	} else if line.is_empty() {
 		line.push_str("none (no error term is above zero)");
 	}
@@ -629,12 +604,16 @@ mod tests {
 	use crate::render::strip_ansi;
 
 	fn compute_with(birth: &str, status: Status) -> Computed {
+		compute_at(birth, status, 1_793_456_878)
+	}
+
+	fn compute_at(birth: &str, status: Status, now_s: i128) -> Computed {
 		let b = crate::birth::parse(birth).unwrap();
 		compute(&Inputs {
 			birth: &b,
 			origin: "test".into(),
 			now: Reading {
-				now: Posix::from_nanos(1_793_456_878 * NS_PER_S),
+				now: Posix::from_nanos(now_s * NS_PER_S),
 				status,
 			},
 			measures: measures::select("default").unwrap(),
@@ -822,6 +801,25 @@ mod tests {
 				.any(|l| l.contains("no bound, not included in")),
 			"{text}"
 		);
+	}
+
+	#[test]
+	fn bounds_only_unsynced_stale_keeps_all_three_caveats() {
+		let c = compute_at("1990-06-15T14[unknown]", Status::Unsynced, 1_860_000_000);
+		let text = c.doc.render(false);
+		let (head, audit) = text.split_once('\u{2500}').unwrap();
+		assert!(head.contains("(bounds only)"), "{text}");
+		assert!(head.contains("no bound, not included in"), "{text}");
+		assert!(head.contains("WARNING"), "{text}");
+		let hd = head.lines().find(|l| l.contains("dominant:")).unwrap();
+		assert!(
+			hd.ends_with(&format!(
+				"(bounds, no distribution) \u{b7} {CLOCK_UNBOUNDED}"
+			)),
+			"{hd}"
+		);
+		let ad = audit.lines().find(|l| l.starts_with("dominant ")).unwrap();
+		assert!(ad.ends_with(CLOCK_UNBOUNDED), "{ad}");
 	}
 
 	#[test]

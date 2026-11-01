@@ -169,9 +169,12 @@ fn main() -> ExitCode {
 		Ok(Parsed::Run(cli)) => match real_main(cli) {
 			Ok(doc) => {
 				let env = |k: &str| std::env::var(k).ok();
+				// A non-UTF-8 NO_COLOR is still set and non-empty: disable styling.
+				let no_color =
+					std::env::var_os("NO_COLOR").map(|v| v.into_string().unwrap_or_else(|_| "1".into()));
 				let styled = render::styling_enabled(
 					std::io::stdout().is_terminal(),
-					env("NO_COLOR").as_deref(),
+					no_color.as_deref(),
 					env("TERM").as_deref(),
 				);
 				print!("{}", doc.render(styled));

@@ -6,6 +6,36 @@
 
 pub const LABEL_W: usize = 10;
 
+/// Comma-group the integer part of one formatted number when it has 4+ digits
+/// (docs/decisions/0012). Anything not shaped `[-]digits[.digits]` is returned
+/// unchanged; the fraction is never grouped.
+pub fn group_digits(num: &str) -> String {
+	let (sign, rest) = match num.strip_prefix('-') {
+		Some(r) => ("-", r),
+		None => ("", num),
+	};
+	let (int, frac) = match rest.split_once('.') {
+		Some((i, f)) => (i, Some(f)),
+		None => (rest, None),
+	};
+	let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+	if !digits(int) || frac.is_some_and(|f| !digits(f)) || int.len() < 4 {
+		return num.to_string();
+	}
+	let mut out = String::from(sign);
+	for (i, c) in int.chars().enumerate() {
+		if i > 0 && (int.len() - i) % 3 == 0 {
+			out.push(',');
+		}
+		out.push(c);
+	}
+	if let Some(f) = frac {
+		out.push('.');
+		out.push_str(f);
+	}
+	out
+}
+
 const BOLD: &str = "\x1b[1m";
 const DIM: &str = "\x1b[2m";
 const RESET: &str = "\x1b[0m";

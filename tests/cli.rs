@@ -121,6 +121,14 @@ fn fold_is_flagged() {
 }
 
 #[test]
+fn fold_and_gap_notes_group_their_numbers() {
+	let fold = out(&age(&["2026-10-25T03[Europe/Helsinki]", "--at-posix", NOW]));
+	assert!(fold.contains("5,400 s > recorded 3,600 s"), "{fold}");
+	let gap = out(&age(&["2026-03-29T03[Europe/Helsinki]", "--at-posix", NOW]));
+	assert!(gap.contains("from 3,600 s to 1,800 s"), "{gap}");
+}
+
+#[test]
 fn birth_in_the_future_is_an_error() {
 	let o = age(&["2030[Z]", "--at-posix", NOW]);
 	assert_eq!(o.status.code(), Some(1));

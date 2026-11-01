@@ -20,6 +20,7 @@
 use crate::birth::{Birth, ZoneSpec};
 use crate::civil::Naive;
 use crate::error::{Error, Result};
+use crate::render::group_digits;
 use crate::time::{Posix, NS_PER_S};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -90,7 +91,7 @@ pub fn resolve_civil(lo: Naive, hi: Naive, zone: &ZoneSpec) -> Result<Resolved> 
 		)));
 	}
 	let total: i128 = pieces.iter().map(|(l, h)| h - l).sum();
-	let secs = |ns: i128| ns as f64 / NS_PER_S as f64;
+	let secs = |ns: i128| group_digits(&format!("{}", ns as f64 / NS_PER_S as f64));
 	if matches!(zone, ZoneSpec::Named(_)) {
 		if total > recorded {
 			notes.push(format!(

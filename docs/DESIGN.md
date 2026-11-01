@@ -13,7 +13,7 @@ Report elapsed time since a birth instant, with an honest uncertainty.
 - **I3** Never print more digits than the uncertainty supports (GUM convention).
 - **I4** No timezone is baked into code. Zone is a field of the datum.
 - **I5** Every report names its dominant error term, and the headline repeats
-  it (ADR 0012) with the same text as the audit.
+  it (ADR 0012); each term uses the same text as the audit.
 - **I6** Instants are integers (nanoseconds). Floats appear only in derived
   statistics.
 

@@ -5,7 +5,11 @@ digits in printed numbers`), `src/render.rs` and `src/main.rs` (`feat(render):
 structured document with additive styling`), `src/report.rs` and `tests/cli.rs`
 (`feat(report): rank error terms with variance shares`), `src/report.rs` and
 `tests/cli.rs` (`feat(report): answer-first headline above the audit`),
-`src/report.rs` (`feat(report): put year provenance on its own dim line`)
+`src/report.rs` (`feat(report): put year provenance on its own dim line`),
+`src/zone.rs`, `src/render.rs` and `src/main.rs` (`fix(report): group note
+numbers; tighten adr 0012 and headline test`)
+
+Supersedes in part: ADR 0010 presentation clauses (see its status line).
 
 ## Context
 
@@ -27,11 +31,13 @@ brackets, so the value column was ragged.
 with four or more integer digits gets a comma every three digits:
 `1,148,009,300 ± 1,000 s`. Fractions are never grouped. The rule is universal:
 the same text is produced in every output mode, never conditional on whether
-stdout is a terminal. ISO dates and the kernel error (`±0.003508`) are not
-grouped. It is applied to each number separately, so each side of `±` is
-grouped on its own. Implemented by `group_digits` in `src/report.rs`, which
-returns any string not shaped `[-]digits[.digits]` (`NaN`, `inf`, empty)
-unchanged.
+stdout is a terminal. ISO dates, the kernel error (`±0.003508`) and the
+provenance constants in year definitions are the deliberate exceptions (see the
+last bullet of "How this could be wrong"). It is applied to each number
+separately, so each side of `±` is grouped on its own. Implemented by
+`group_digits` in `src/render.rs` (re-exported from `src/report.rs`; the
+`fold:` and `gap:` notes in `src/zone.rs` call it too), which returns any string
+not shaped `[-]digits[.digits]` (`NaN`, `inf`, empty) unchanged.
 
 **Styling.** The report is built as a structured document (`src/render.rs`:
 labelled blocks, continuation lines, a rule) and rendered to text at the edge.
@@ -104,16 +110,18 @@ calendar summary; when an anniversary falls inside the birth interval it ends
 `; years: N or N+1`. Line 3 is `headline_dominant`: terms ranked by uncertainty
 (the same comparator, `ranked`, as the audit chain), each shown through
 `term_clause` if its variance share is at least 1%, joined with ` · `. Terms
-below 1% fold into one `rest <1%` clause, printed only if a folded term is
-above zero (an exactly-zero term is dropped silently) and omitted when a single
-shown term already reads `>99%`. A stale leap table adds a fourth line, the
-same `STALE_WARNING` text the audit prints (one constant).
+below 1% fold into one `rest <1%` clause (it aggregates terms that are each
+below 1%, so their sum can approach 2% with two terms), printed only if a folded
+term is above zero (an exactly-zero term is dropped silently) and omitted when
+a single shown term already reads `>99%`. A stale leap table adds a fourth
+line, the same `STALE_WARNING` text the audit prints (one constant).
 
 *Never fewer caveats.* The headline may carry fewer details than the audit but
 never fewer caveats. So: an unbounded clock is always named, last
 (`system clock: no bound, not included in ±`); the stale-table warning is
 repeated; a bounds-only age says `between ... (bounds only)` and its dominant
-line ends `(bounds, no distribution)`; a straddled anniversary says
+line carries `(bounds, no distribution)` right after the ranked terms (before
+any unbounded-clock clause, which stays last); a straddled anniversary says
 `years: a or b`.
 
 *Clock-unbounded exclusion.* When the kernel gives no clock bound, the `±`
@@ -204,19 +212,21 @@ thing on screen.
   (`styled_render_strips_to_plain_render`, `styled_full_report_strips_to_plain`)
   fail if they differ. They cannot catch styling that is wrong but consistent
   (a dim label, say).
-- **Known gap in grouping.** Two kinds of text are not grouped because they
-  are built outside `fmt_pm`: the fold `note:` line from `src/zone.rs`
-  (`total width 5400 s > recorded 3600 s`) and numeric constants inside
-  year-definition provenance (`146097 d per 400 y`, `86400 SI s`). Both contain
-  numbers of four or more digits with no comma, against the rule above.
+- **Ungrouped provenance constants.** The only numbers of four or more digits
+  left without commas are the constants inside year-definition provenance
+  (`146097 d per 400 y`, `86400 SI s`). This is deliberate, not a violation:
+  that text is byte-identical to the old bracket content (see Measures layout),
+  and grouping it would change the provenance wording. The `fold:` and `gap:`
+  notes are grouped (`total width 5,400 s > recorded 3,600 s`).
 
 ## Try to break it
 
 - Run `cargo test --lib report::tests::group_digits_boundaries`, then look for a
   printed number in the report body that has four or more integer digits and no
-  commas, or a grouped fraction. The known gap above is the first place to look:
-  `age '2026-10-25T03[Europe/Helsinki]' --at-posix 1793456878` prints
-  `5400 s` in the `note:` line. Anything else is a new bug.
+  commas, or a grouped fraction. The provenance constants above are the only
+  expected hits; `age '2026-10-25T03[Europe/Helsinki]' --at-posix 1793456878`
+  must print `5,400 s` and `3,600 s` in the `note:` line (`cargo test --test
+  cli fold_and_gap_notes_group_their_numbers`). Anything else is a new bug.
 - Piped output must have no escape. In a terminal-like session:
   `script -qec "age 'YYYY-MM-DDTHH[Zone]' --at-posix 1793456878" /dev/null | cat -v`
   should show `^[[1m` and `^[[2m`; with `NO_COLOR=1` or `TERM=dumb` in front of

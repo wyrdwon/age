@@ -3,10 +3,12 @@
 **Status:** Proposed **Implemented in:** `src/report.rs` (`feat(report): group
 digits in printed numbers`), `src/render.rs` and `src/main.rs` (`feat(render):
 structured document with additive styling`), `src/report.rs` and `tests/cli.rs`
-(`feat(report): rank error terms with variance shares`)
+(`feat(report): rank error terms with variance shares`), `src/report.rs` and
+`tests/cli.rs` (`feat(report): answer-first headline above the audit`)
 
-This ADR is a skeleton. The digit-grouping, styling and ranking decisions are
-filled in; the layered layout is added by the commit that implements it.
+This ADR is a skeleton. The digit-grouping, styling, ranking and headline
+decisions are filled in; the remaining layout is added by the commit that
+implements it.
 
 ## Context
 
@@ -75,6 +77,47 @@ In bounds-only mode the ranking compares the hull half-width of the birth term
 against the other terms' sigma. That mixing of a bound with standard
 uncertainties is pre-existing and is not changed here; no shares are shown
 there, so it makes no quantitative claim.
+
+**Headline.** The report opens with an answer-first block, then a rule, then
+the audit unchanged below it:
+
+```
+age       1,148,039,890 +- 17 s
+          36y 4m 15d 12h 57min 58s   counted on the Gregorian calendar, in Pacific/Auckland
+          dominant: birth interval 17 s (>99%)
+--------------------------------------------------------------
+```
+
+(the rule is 62 box-drawing characters from column 0). Line 1 is the same
+string as the audit `age (SI)` line, built once (`age_line`). Line 2 is the
+calendar summary; when an anniversary falls inside the birth interval it ends
+`; years: 26 or 27`. Line 3 is `headline_dominant`: terms ranked by uncertainty
+(the same comparator, `ranked`, as the audit chain), each shown through
+`term_clause` if its variance share is at least 1%, joined with ` · `. Terms
+below 1% fold into one `rest <1%` clause, printed only if a folded term is
+above zero (an exactly-zero term is dropped silently) and omitted when a single
+shown term already reads `>99%`. A stale leap table adds a fourth line, the
+same `STALE_WARNING` text the audit prints (one constant).
+
+*Never fewer caveats.* The headline may carry fewer details than the audit but
+never fewer caveats. So: an unbounded clock is always named, last
+(`system clock: no bound, not included in +-`); the stale-table warning is
+repeated; a bounds-only age says `between ... (bounds only)` and its dominant
+line ends `(bounds, no distribution)`; a straddled anniversary says
+`years: a or b`.
+
+*Clock-unbounded exclusion.* When the kernel gives no clock bound, the `+-`
+printed on the age leaves the clock out (`report.rs` sums an unbounded clock as
+0 in the combined uncertainty). The `+-` is therefore a lower bound on the
+uncertainty, and the headline says so in the clause above rather than leaving
+it to the audit.
+
+*Bounds-only dominant.* With no distribution there are no shares and no `%`.
+Terms with a nonzero value are listed in order of half-width (the birth term
+carries the hull half-width), via `term_clause`, then the marker. Zero terms
+are dropped. The bounds endpoints keep nine decimals: they are a transcription
+of `fmt_ns_exact` (grouped integer part only; the fraction is not grouped), not
+a rounded estimate.
 
 ## Alternatives considered
 

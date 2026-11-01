@@ -237,3 +237,93 @@ fn budget_has_a_share_column() {
 		.expect(&s);
 	assert!(!row.contains('%'), "{row}");
 }
+
+fn helsinki() -> String {
+	out(&age(&[
+		"1990-06-15T14[Europe/Helsinki]",
+		"--at-posix",
+		NOW,
+		"--cal-zone",
+		"UTC",
+	]))
+}
+
+#[test]
+fn headline_comes_first() {
+	let s = helsinki();
+	let l: Vec<&str> = s.lines().collect();
+	assert!(
+		l[0].starts_with("age ") && l[0].contains("1,148,009,300 \u{b1} 1,000 s"),
+		"{s}"
+	);
+	assert!(l[1].contains("Gregorian calendar"), "{s}");
+	assert!(
+		l[2]
+			.trim()
+			.starts_with("dominant: birth interval 1,000 s (>99%)"),
+		"{s}"
+	);
+	assert!(
+		l[3].chars().all(|c| c == '\u{2500}') && !l[3].is_empty(),
+		"{s}"
+	);
+}
+
+#[test]
+fn headline_age_equals_audit_age() {
+	let s = helsinki();
+	let first = s.lines().next().unwrap();
+	let audit = s.lines().find(|l| l.starts_with("age (SI)")).expect(&s);
+	assert_eq!(&first[10..], &audit[10..], "{s}");
+}
+
+#[test]
+fn straddle_reaches_the_headline() {
+	let s = out(&age(&[
+		"1999-03-14T00[Z]",
+		"--at-posix",
+		"1773446400",
+		"--cal-zone",
+		"UTC",
+	]));
+	assert!(s.lines().nth(1).unwrap().contains("26 or 27"), "{s}");
+}
+
+#[test]
+fn bounds_only_headline() {
+	let s = out(&age(&[
+		"1990-06-15T14[unknown]",
+		"--at-posix",
+		NOW,
+		"--cal-zone",
+		"UTC",
+	]));
+	let l: Vec<&str> = s.lines().collect();
+	assert!(
+		l[0].contains("between") && l[0].contains("bounds only"),
+		"{s}"
+	);
+	assert!(
+		l[2].contains("birth zone unknown") && !l[2].contains('%'),
+		"{s}"
+	);
+	assert!(!s.contains("sigma"), "{s}");
+}
+
+#[test]
+fn stale_warning_is_in_the_headline() {
+	let s = out(&age(&[
+		"1990-06-15T14[Z]",
+		"--at-posix",
+		"1860000000",
+		"--cal-zone",
+		"UTC",
+	]));
+	let l: Vec<&str> = s.lines().collect();
+	let w = l.iter().position(|x| x.contains("WARNING")).expect(&s);
+	let r = l
+		.iter()
+		.position(|x| !x.is_empty() && x.chars().all(|c| c == '\u{2500}'))
+		.expect(&s);
+	assert!(w < r, "{s}");
+}

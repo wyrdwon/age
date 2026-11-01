@@ -218,6 +218,55 @@ fn term_clause(t: &Term) -> String {
 	c
 }
 
+const STALE_WARNING: &str = "WARNING: the leap-second table is past its validity horizon; the age may be off by whole seconds.";
+
+/// Terms with a standard uncertainty (or, in bounds-only mode, a half-width),
+/// largest first. Shared by the audit chain and the headline.
+fn ranked(terms: &[Term]) -> Vec<&Term> {
+	let mut r: Vec<&Term> = terms.iter().filter(|t| t.sigma_ns.is_some()).collect();
+	r.sort_by(|a, c| c.sigma_ns.partial_cmp(&a.sigma_ns).unwrap());
+	r
+}
+
+/// Text after `dominant: ` in the headline. Never drops a caveat: an unbounded
+/// clock is always named.
+fn headline_dominant(terms: &[Term], bounds_only: bool) -> String {
+	let ranked = ranked(terms);
+	let positive = |t: &Term| t.sigma_ns.is_some_and(|s| s > 0.0);
+	let mut clauses: Vec<String> = Vec::new();
+	if bounds_only {
+		clauses.extend(
+			ranked
+				.iter()
+				.filter(|t| positive(t))
+				.map(|t| term_clause(t)),
+		);
+	} else {
+		let (shown, folded): (Vec<&Term>, Vec<&Term>) = ranked
+			.iter()
+			.partition(|t| t.share.is_some_and(|s| s >= 0.01));
+		let sole_dominant =
+			shown.len() == 1 && shown[0].share.map(fmt_share).as_deref() == Some(">99%");
+		clauses.extend(shown.iter().map(|t| term_clause(t)));
+		if !sole_dominant && folded.iter().any(|t| positive(t)) {
+			clauses.push("rest <1%".into());
+		}
+	}
+	if terms.iter().any(|t| t.sigma_ns.is_none()) {
+		clauses.push(CLOCK_UNBOUNDED.into());
+	}
+	let mut line = clauses.join(" \u{b7} ");
+	if bounds_only {
+		if !line.is_empty() {
+			line.push(' ');
+		}
+		line.push_str("(bounds, no distribution)");
+	} else if line.is_empty() {
+		line.push_str("none (no error term is above zero)");
+	}
+	line
+}
+
 pub struct Computed {
 	pub age_mean: Duration,
 	pub age_min: Duration,
@@ -314,7 +363,55 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 	let sigma_ns = birth_sigma
 		.map(|bs| (bs * bs + clock_sigma.unwrap_or(0.0).powi(2) + leap_sigma.powi(2)).sqrt());
 
+	let sigma_s = sigma_ns.map(|s| s / 1e9);
+	// calendar
+	let tz = match &inp.cal_zone {
+		Some(n) => calendar::zone_by_name(n)?,
+		None => calendar::system_zone(),
+	};
+	let tz_label = inp
+		.cal_zone
+		.clone()
+		.or_else(|| tz.iana_name().map(String::from))
+		.unwrap_or_else(|| "the machine's local zone".into());
+	let unit = calendar::honest_unit(sigma_s.unwrap_or(half_width_ns / 1e9));
+	let cal = calendar::summarize(
+		hull_lo,
+		Posix::from_nanos(birth_mean_posix),
+		Posix::from_nanos(hull_hi.nanos() - 1),
+		inp.now.now,
+		&tz,
+		unit,
+	)?;
+	let age_line = match sigma_ns {
+		Some(s) => format!("{} s", fmt_ns_pm(age_mean.as_nanos(), s)),
+		None => format!(
+			"between {} and {} s (bounds only)",
+			fmt_ns_exact(age_min.as_nanos()),
+			fmt_ns_exact(age_max.as_nanos())
+		),
+	};
 	let mut doc = Doc::new();
+
+	// headline
+	doc.block("age", vec![plain(age_line.clone())]);
+	let mut cal_line = format!(
+		"{}   counted on the Gregorian calendar, in {}",
+		cal.describe(),
+		tz_label
+	);
+	if let calendar::YearsCertainty::EitherOf(a, b) = cal.years {
+		let _ = write!(cal_line, "; years: {a} or {b}");
+	}
+	doc.cont(vec![plain(cal_line)]);
+	doc.cont(vec![plain(format!(
+		"dominant: {}",
+		headline_dominant(&terms, birth_sigma.is_none())
+	))]);
+	if stale {
+		doc.cont(vec![plain(STALE_WARNING)]);
+	}
+	doc.rule();
 
 	// birth
 	doc.block(
@@ -385,24 +482,14 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 		),
 	);
 	if stale {
-		doc.text("", "WARNING: the leap-second table is past its validity horizon; the age may be off by whole seconds.");
+		doc.text("", STALE_WARNING);
 	}
 
 	// age
-	let age_line = match sigma_ns {
-		Some(s) => format!("{} s", fmt_ns_pm(age_mean.as_nanos(), s)),
-		None => format!(
-			"between {} and {} s (bounds only)",
-			fmt_ns_exact(age_min.as_nanos()),
-			fmt_ns_exact(age_max.as_nanos())
-		),
-	};
 	doc.text("age (SI)", &age_line);
 
 	// dominant
-	let mut ranked: Vec<&Term> = terms.iter().filter(|t| t.sigma_ns.is_some()).collect();
-	ranked.sort_by(|a, c| c.sigma_ns.partial_cmp(&a.sigma_ns).unwrap());
-	let mut dom = ranked
+	let mut dom = ranked(&terms)
 		.iter()
 		.map(|t| term_clause(t))
 		.collect::<Vec<_>>()
@@ -414,7 +501,6 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 	doc.text("dominant", &dom);
 
 	// year definitions
-	let sigma_s = sigma_ns.map(|s| s / 1e9);
 	let mid_epoch = Posix::from_nanos((birth_mean_posix + inp.now.now.nanos()) / 2);
 	if !inp.measures.is_empty() {
 		let mut lines = String::new();
@@ -473,25 +559,6 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 		doc.text("measures", lines.trim_end());
 	}
 
-	// calendar
-	let tz = match &inp.cal_zone {
-		Some(n) => calendar::zone_by_name(n)?,
-		None => calendar::system_zone(),
-	};
-	let tz_label = inp
-		.cal_zone
-		.clone()
-		.or_else(|| tz.iana_name().map(String::from))
-		.unwrap_or_else(|| "the machine's local zone".into());
-	let unit = calendar::honest_unit(sigma_s.unwrap_or(half_width_ns / 1e9));
-	let cal = calendar::summarize(
-		hull_lo,
-		Posix::from_nanos(birth_mean_posix),
-		Posix::from_nanos(hull_hi.nanos() - 1),
-		inp.now.now,
-		&tz,
-		unit,
-	)?;
 	doc.text(
 		"calendar",
 		&format!(
@@ -678,6 +745,84 @@ mod tests {
 		] {
 			assert_eq!(fmt_share(x), t, "share {x}");
 		}
+	}
+
+	fn mk(birth: &'static str, sigmas_s: [Option<f64>; 3], shares: bool) -> Vec<Term> {
+		let names = [birth, "system clock", "leap-second table"];
+		let sig: Vec<Option<f64>> = sigmas_s.iter().map(|s| s.map(|s| s * 1e9)).collect();
+		let sh = if shares {
+			variance_shares(&sig)
+		} else {
+			vec![None; 3]
+		};
+		(0..3)
+			.map(|i| Term {
+				name: names[i],
+				sigma_ns: sig[i],
+				note: String::new(),
+				share: sh[i],
+			})
+			.collect()
+	}
+
+	#[test]
+	fn headline_typical_case_is_one_short_clause() {
+		let t = mk("birth interval", [Some(17.0), Some(0.002), Some(0.0)], true);
+		assert_eq!(headline_dominant(&t, false), "birth interval 17 s (>99%)");
+	}
+
+	#[test]
+	fn headline_ranks_by_sigma_with_shares() {
+		let t = mk("birth interval", [Some(3.0), Some(4.0), Some(0.0)], true);
+		assert_eq!(
+			headline_dominant(&t, false),
+			"system clock 4.0 s (64%) \u{b7} birth interval 3.0 s (36%)"
+		);
+	}
+
+	#[test]
+	fn headline_folds_small_terms() {
+		let t = mk("birth interval", [Some(10.0), Some(3.0), Some(0.1)], true);
+		assert_eq!(
+			headline_dominant(&t, false),
+			"birth interval 10 s (92%) \u{b7} system clock 3.0 s (8%) \u{b7} rest <1%"
+		);
+	}
+
+	#[test]
+	fn headline_names_an_unbounded_clock() {
+		let t = mk("birth interval", [Some(17.0), None, Some(0.0)], true);
+		let h = headline_dominant(&t, false);
+		assert!(h.starts_with("birth interval 17 s (>99%)"), "{h}");
+		assert!(h.ends_with(CLOCK_UNBOUNDED), "{h}");
+	}
+
+	#[test]
+	fn headline_bounds_only_has_no_shares() {
+		let t = mk(
+			"birth zone unknown",
+			[Some(49_000.0), Some(0.0), Some(0.0)],
+			false,
+		);
+		let h = headline_dominant(&t, true);
+		assert!(h.contains("birth zone unknown"), "{h}");
+		assert!(h.contains("bounds") && !h.contains('%'), "{h}");
+		assert!(!h.contains("system clock"), "zero terms are dropped: {h}");
+		assert!(h.ends_with("(bounds, no distribution)"), "{h}");
+	}
+
+	#[test]
+	fn unsynced_clock_reaches_the_headline() {
+		let c = compute_with("1990-06-15T14[Z]", Status::Unsynced);
+		let text = c.doc.render(false);
+		let lines: Vec<&str> = text.lines().collect();
+		assert!(lines[0].contains('\u{b1}'), "{text}");
+		assert!(
+			lines[..4]
+				.iter()
+				.any(|l| l.contains("no bound, not included in")),
+			"{text}"
+		);
 	}
 
 	#[test]

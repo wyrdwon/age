@@ -116,7 +116,7 @@ impl Doc {
 /// Style only an interactive, colour-capable terminal: stdout is a TTY,
 /// `NO_COLOR` is unset or empty, and `TERM` is set and not `dumb`.
 pub fn styling_enabled(stdout_is_tty: bool, no_color: Option<&str>, term: Option<&str>) -> bool {
-	stdout_is_tty && no_color.is_none_or(|v| v.is_empty()) && term.is_some_and(|t| t != "dumb")
+	stdout_is_tty && no_color.map_or(true, |v| v.is_empty()) && term.is_some_and(|t| t != "dumb")
 }
 
 /// Remove CSI escape sequences (`ESC [ ... final-byte`).

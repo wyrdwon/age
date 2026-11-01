@@ -23,6 +23,9 @@ The birth string is a partial ISO timestamp plus the zone it was recorded in.
 labels a span. Put your default on one line in `~/.config/age/birth`; it is
 never compiled in.
 
+Output is styled (bold labels, dim notes) only when stdout is a terminal; set
+`NO_COLOR` to turn styling off. Piped output is always plain.
+
 ## Where to start reading
 
   | If you want to...                           | Read                                          |

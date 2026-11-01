@@ -22,6 +22,11 @@ fail if it were false, so you can audit the claims without trusting the prose.
   | Config precedence: argument, env, file (ADR 0010)                        | `config::tests`, `cli::env_and_file_defaults...`          | -                             |
   | Unknown zone gives bounds, no sigma (ADR 0004)                           | `zone::tests::unknown_zone...`, `cli::unknown_zone...`    | -                             |
   | Stale leap table is flagged, not hidden (ADR 0006)                       | `cli::stale_leap_table_is_flagged...`                     | -                             |
+  | Digit grouping at 3, 4 and 10 digits; fractions, signs, NaN (ADR 0012) | `report::tests::group_digits_boundaries`                  | by hand                       |
+  | Variance shares are `s_i^2 / sum(s_j^2)` (ADR 0012)                      | `report::tests::shares_are_variance_fractions`            | hand-derived                  |
+  | Headline ranks, folds and keeps every caveat (ADR 0012)                  | `report::tests::headline_*`, `cli::headline_comes_first`  | -                             |
+  | Styled text strips to plain text, byte for byte (ADR 0012)               | `render::tests::styled_render_strips_to_plain_render`, `report::tests::styled_full_report_strips_to_plain` | -        |
+  | Piped output has no escape sequences (ADR 0012)                          | `cli::piped_output_has_no_escape_sequences`               | -                             |
 
 Run everything: `cargo test`.
 

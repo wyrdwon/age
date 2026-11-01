@@ -15,6 +15,7 @@ use crate::civil::Naive;
 use crate::clock::{Reading, Status};
 use crate::error::{Error, Result};
 use crate::measures::{self, Definition};
+use crate::render::{dim, plain, Doc};
 use crate::scale;
 use crate::time::{Duration, Posix, Tai, NS_PER_S};
 use crate::zone::{self, Model};
@@ -189,11 +190,11 @@ pub struct Computed {
 	pub age_max: Duration,
 	/// Combined standard uncertainty of the age, if a distribution is justified.
 	pub sigma_ns: Option<f64>,
-	pub text: String,
+	pub doc: Doc,
 }
 
-pub fn run(inp: &Inputs) -> Result<String> {
-	Ok(compute(inp)?.text)
+pub fn run(inp: &Inputs) -> Result<Doc> {
+	Ok(compute(inp)?.doc)
 }
 
 pub fn compute(inp: &Inputs) -> Result<Computed> {
@@ -270,17 +271,18 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 	let sigma_ns = birth_sigma
 		.map(|bs| (bs * bs + clock_sigma.unwrap_or(0.0).powi(2) + leap_sigma.powi(2)).sqrt());
 
-	let mut out = String::new();
-	let mut put = |label: &str, text: &str| {
-		for (i, l) in text.lines().enumerate() {
-			let _ = writeln!(out, "{:<10}{}", if i == 0 { label } else { "" }, l);
-		}
-	};
+	let mut doc = Doc::new();
 
 	// birth
-	put("birth", &format!("{}   [{}]", b.raw, b.rounding_note()));
-	put("", &format!("source: {}", inp.origin));
-	put(
+	doc.block(
+		"birth",
+		vec![
+			plain(b.raw.clone()),
+			dim(format!("   [{}]", b.rounding_note())),
+		],
+	);
+	doc.cont(vec![dim(format!("source: {}", inp.origin))]);
+	doc.text(
 		"",
 		&format!(
 			"wall clock [{}, {}) in zone {}",
@@ -289,7 +291,7 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 			zone_label(&b.zone)
 		),
 	);
-	put(
+	doc.text(
 		"",
 		&format!(
 			"instants (UTC) [{}, {})",
@@ -298,7 +300,7 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 		),
 	);
 	let width_s = resolved.total_width_ns() as f64 / 1e9;
-	put(
+	doc.text(
 		"",
 		&match birth_sigma {
 			Some(s) => format!(
@@ -311,7 +313,7 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 		},
 	);
 	for n in &resolved.notes {
-		put("", &format!("note: {n}"));
+		doc.cont(vec![dim(format!("note: {n}"))]);
 	}
 
 	// now
@@ -324,11 +326,14 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 		Status::Unknown => "sync state unknown; no error bound".into(),
 		Status::Supplied => "supplied with --at-posix; not read from the clock".into(),
 	};
-	put(
+	doc.block(
 		"now",
-		&format!("{}   [{}]", utc_string(inp.now.now), status),
+		vec![
+			plain(utc_string(inp.now.now)),
+			dim(format!("   [{}]", status)),
+		],
 	);
-	put(
+	doc.text(
 		"leap",
 		&format!(
 			"TAI-UTC = {} s now   ({})",
@@ -337,7 +342,7 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 		),
 	);
 	if stale {
-		put("", "WARNING: the leap-second table is past its validity horizon; the age may be off by whole seconds.");
+		doc.text("", "WARNING: the leap-second table is past its validity horizon; the age may be off by whole seconds.");
 	}
 
 	// age
@@ -349,7 +354,7 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 			fmt_ns_exact(age_max.as_nanos())
 		),
 	};
-	put("age (SI)", &age_line);
+	doc.text("age (SI)", &age_line);
 
 	// dominant
 	let mut ranked: Vec<&Term> = terms.iter().filter(|t| t.sigma_ns.is_some()).collect();
@@ -363,7 +368,7 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 	if clock_sigma.is_none() {
 		dom += "; system clock is unbounded";
 	}
-	put("dominant", &dom);
+	doc.text("dominant", &dom);
 
 	// year definitions
 	let sigma_s = sigma_ns.map(|s| s / 1e9);
@@ -422,7 +427,7 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 				);
 			}
 		}
-		put("measures", lines.trim_end());
+		doc.text("measures", lines.trim_end());
 	}
 
 	// calendar
@@ -444,7 +449,7 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 		&tz,
 		unit,
 	)?;
-	put(
+	doc.text(
 		"calendar",
 		&format!(
 			"{}   in zone {}\n{}",
@@ -453,7 +458,7 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 			cal.years_line()
 		),
 	);
-	put(
+	doc.text(
 		"ut1",
 		"not applied: this is a UTC-based age; |UT1-UTC| < 0.9 s by construction of UTC",
 	);
@@ -474,15 +479,14 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 		t.push_str(
 			"  not applied         ~0.4 s/20 y   relativistic TCG-TT drift, only in a chosen frame",
 		);
-		put("budget", &t);
+		doc.text("budget", &t);
 	}
-	drop(put);
 	Ok(Computed {
 		age_mean,
 		age_min,
 		age_max,
 		sigma_ns,
-		text: out,
+		doc,
 	})
 }
 
@@ -512,6 +516,32 @@ impl Birth {
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use crate::render::strip_ansi;
+
+	fn compute_with(birth: &str, status: Status) -> Computed {
+		let b = crate::birth::parse(birth).unwrap();
+		compute(&Inputs {
+			birth: &b,
+			origin: "test".into(),
+			now: Reading {
+				now: Posix::from_nanos(1_793_456_878 * NS_PER_S),
+				status,
+			},
+			measures: measures::select("default").unwrap(),
+			cal_zone: Some("UTC".into()),
+			budget: true,
+		})
+		.unwrap()
+	}
+
+	#[test]
+	fn styled_full_report_strips_to_plain() {
+		let c = compute_with("1990-06-15T14:30[Pacific/Auckland]", Status::Supplied);
+		let (styled, plain) = (c.doc.render(true), c.doc.render(false));
+		assert_eq!(strip_ansi(&styled), plain);
+		assert!(styled.contains('\x1b'));
+		assert!(!plain.contains('\x1b'));
+	}
 
 	#[test]
 	fn gum_digits_cut_the_value_to_the_uncertainty() {

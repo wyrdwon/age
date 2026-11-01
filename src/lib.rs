@@ -9,6 +9,7 @@ pub mod clock;
 pub mod config;
 pub mod error;
 pub mod measures;
+pub mod render;
 pub mod report;
 pub mod scale;
 pub mod time;

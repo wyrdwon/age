@@ -187,3 +187,10 @@ fn env_and_file_defaults_follow_precedence() {
 	assert!(run(Some("1991[Z]"), Some("1992[Z]")).contains("source: command-line argument"));
 	let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn piped_output_has_no_escape_sequences() {
+	let o = age(&["1990-06-15T14[Z]", "--at-posix", NOW, "--cal-zone", "UTC"]);
+	assert!(o.status.success());
+	assert!(!out(&o).contains('\x1b'));
+}

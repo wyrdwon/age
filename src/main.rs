@@ -7,8 +7,10 @@ use age::clock;
 use age::config;
 use age::error::{Error, Result};
 use age::measures;
+use age::render::{self, Doc};
 use age::report::{self, Inputs};
 use age::time::{Posix, NS_PER_S};
+use std::io::IsTerminal;
 use std::process::ExitCode;
 
 const HELP: &str = "\
@@ -134,7 +136,7 @@ fn parse_posix(s: &str) -> Result<Posix> {
 	Ok(Posix::from_nanos(secs * NS_PER_S + ns))
 }
 
-fn real_main(cli: Cli) -> Result<String> {
+fn real_main(cli: Cli) -> Result<Doc> {
 	let env = |k: &str| std::env::var(k).ok();
 	let read = |p: &std::path::PathBuf| std::fs::read_to_string(p).ok();
 	let source = config::resolve(cli.birth.as_deref(), &env, &read)?;
@@ -165,8 +167,14 @@ fn main() -> ExitCode {
 			ExitCode::SUCCESS
 		}
 		Ok(Parsed::Run(cli)) => match real_main(cli) {
-			Ok(text) => {
-				print!("{text}");
+			Ok(doc) => {
+				let env = |k: &str| std::env::var(k).ok();
+				let styled = render::styling_enabled(
+					std::io::stdout().is_terminal(),
+					env("NO_COLOR").as_deref(),
+					env("TERM").as_deref(),
+				);
+				print!("{}", doc.render(styled));
 				ExitCode::SUCCESS
 			}
 			Err(e) => {

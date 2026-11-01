@@ -182,6 +182,40 @@ struct Term {
 	name: &'static str,
 	sigma_ns: Option<f64>,
 	note: String,
+	share: Option<f64>,
+}
+
+const CLOCK_UNBOUNDED: &str = "system clock: no bound, not included in \u{b1}";
+
+/// Fraction of the combined variance carried by each term (`None` stays `None`).
+fn variance_shares(sigmas: &[Option<f64>]) -> Vec<Option<f64>> {
+	let total: f64 = sigmas.iter().flatten().map(|s| s * s).sum();
+	if !(total.is_finite() && total > 0.0) {
+		return vec![None; sigmas.len()];
+	}
+	sigmas.iter().map(|s| s.map(|s| s * s / total)).collect()
+}
+
+fn fmt_share(share: f64) -> String {
+	let p = share * 100.0;
+	if p == 0.0 {
+		"0%".into()
+	} else if p < 1.0 {
+		"<1%".into()
+	} else if p > 99.0 {
+		">99%".into()
+	} else {
+		format!("{p:.0}%")
+	}
+}
+
+/// The only place term text is built: `name σ s`, plus ` (share)` when known.
+fn term_clause(t: &Term) -> String {
+	let mut c = format!("{} {} s", t.name, sig2(t.sigma_ns.unwrap_or(0.0) / 1e9));
+	if let Some(sh) = t.share {
+		let _ = write!(c, " ({})", fmt_share(sh));
+	}
+	c
 }
 
 pub struct Computed {
@@ -237,7 +271,7 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 	};
 	let stale = scale::beyond_horizon(inp.now.now);
 	let leap_sigma = if stale { 1e9 / 3f64.sqrt() } else { 0.0 };
-	let terms = vec![
+	let mut terms = vec![
 		Term {
 			name: if birth_sigma.is_some() {
 				"birth interval"
@@ -249,6 +283,7 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 				Some(_) => "recorded precision, modelled uniform".into(),
 				None => "bounds only: half-width of the hull is used for ranking".into(),
 			},
+			share: None,
 		},
 		Term {
 			name: "system clock",
@@ -257,6 +292,7 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 				Some(_) => "kernel maximum error / sqrt(3), or exact if supplied".into(),
 				None => "unbounded: kernel gives no bound".into(),
 			},
+			share: None,
 		},
 		Term {
 			name: "leap-second table",
@@ -266,8 +302,15 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 			} else {
 				"exact within horizon".into()
 			},
+			share: None,
 		},
 	];
+	if birth_sigma.is_some() {
+		let shares = variance_shares(&terms.iter().map(|t| t.sigma_ns).collect::<Vec<_>>());
+		for (t, sh) in terms.iter_mut().zip(shares) {
+			t.share = sh;
+		}
+	}
 	let sigma_ns = birth_sigma
 		.map(|bs| (bs * bs + clock_sigma.unwrap_or(0.0).powi(2) + leap_sigma.powi(2)).sqrt());
 
@@ -359,14 +402,14 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 	// dominant
 	let mut ranked: Vec<&Term> = terms.iter().filter(|t| t.sigma_ns.is_some()).collect();
 	ranked.sort_by(|a, c| c.sigma_ns.partial_cmp(&a.sigma_ns).unwrap());
-	let fmt_sec = |ns: f64| format!("{} s", sig2(ns / 1e9));
 	let mut dom = ranked
 		.iter()
-		.map(|t| format!("{} ({})", t.name, fmt_sec(t.sigma_ns.unwrap())))
+		.map(|t| term_clause(t))
 		.collect::<Vec<_>>()
 		.join(" > ");
 	if clock_sigma.is_none() {
-		dom += "; system clock is unbounded";
+		dom += "; ";
+		dom += CLOCK_UNBOUNDED;
 	}
 	doc.text("dominant", &dom);
 
@@ -468,16 +511,17 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 		for term in &terms {
 			let v = term
 				.sigma_ns
-				.map(|s| fmt_sec(s))
+				.map(|s| format!("{} s", sig2(s / 1e9)))
 				.unwrap_or_else(|| "unbounded".into());
-			let _ = writeln!(t, "  {:<20}{:<14}{}", term.name, v, term.note);
+			let sh = term.share.map(fmt_share).unwrap_or_else(|| "-".into());
+			let _ = writeln!(t, "  {:<20}{:<14}{:<7}{}", term.name, v, sh, term.note);
 		}
-		t.push_str("  not modelled        minutes       which moment counts as 'birth' (first breath, delivery, ...)\n");
+		t.push_str("  not modelled        minutes              which moment counts as 'birth' (first breath, delivery, ...)\n");
 		t.push_str(
-			"  not applied         < 0.9 s       UT1-UTC (rotation-based age needs IERS data)\n",
+			"  not applied         < 0.9 s              UT1-UTC (rotation-based age needs IERS data)\n",
 		);
 		t.push_str(
-			"  not applied         ~0.4 s/20 y   relativistic TCG-TT drift, only in a chosen frame",
+			"  not applied         ~0.4 s/20 y          relativistic TCG-TT drift, only in a chosen frame",
 		);
 		doc.text("budget", &t);
 	}
@@ -595,6 +639,32 @@ mod tests {
 			fmt_ns_exact(1_148_009_238_000_000_000),
 			"1,148,009,238.000000000"
 		);
+	}
+
+	#[test]
+	fn shares_are_variance_fractions() {
+		let got = variance_shares(&[Some(3.0), Some(4.0), None]);
+		assert_eq!(got.len(), 3);
+		assert!((got[0].unwrap() - 0.36).abs() < 1e-12);
+		assert!((got[1].unwrap() - 0.64).abs() < 1e-12);
+		assert_eq!(got[2], None);
+		assert_eq!(variance_shares(&[Some(0.0), Some(0.0)]), [None, None]);
+	}
+
+	#[test]
+	fn share_text() {
+		for (x, t) in [
+			(0.0, "0%"),
+			(0.004, "<1%"),
+			(0.0099, "<1%"),
+			(0.01, "1%"),
+			(0.64, "64%"),
+			(0.984, "98%"),
+			(0.9901, ">99%"),
+			(1.0, ">99%"),
+		] {
+			assert_eq!(fmt_share(x), t, "share {x}");
+		}
 	}
 
 	#[test]

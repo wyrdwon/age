@@ -65,7 +65,7 @@ fn age_matches_an_independent_calculation_and_leap_seconds() {
 	let s = out(&o);
 	assert!(s.contains("age (SI)  1,148,009,300 \u{b1} 1,000 s"), "{s}");
 	assert!(s.contains("TAI-UTC = 37 s"));
-	assert!(s.contains("birth interval (1,000 s)"));
+	assert!(s.contains("birth interval 1,000 s (>99%)"));
 }
 
 #[test]
@@ -193,4 +193,47 @@ fn piped_output_has_no_escape_sequences() {
 	let o = age(&["1990-06-15T14[Z]", "--at-posix", NOW, "--cal-zone", "UTC"]);
 	assert!(o.status.success());
 	assert!(!out(&o).contains('\x1b'));
+}
+
+#[test]
+fn audit_dominant_line_has_shares() {
+	let s = out(&age(&[
+		"1990-06-15T14[Europe/Helsinki]",
+		"--at-posix",
+		NOW,
+		"--cal-zone",
+		"UTC",
+	]));
+	let line = s.lines().find(|l| l.starts_with("dominant")).expect(&s);
+	assert!(line.contains("birth interval 1,000 s (>99%) >"), "{line}");
+}
+
+#[test]
+fn budget_has_a_share_column() {
+	let s = out(&age(&[
+		"1990-06-15T14[Europe/Helsinki]",
+		"--at-posix",
+		NOW,
+		"--cal-zone",
+		"UTC",
+		"--budget",
+	]));
+	let row = s
+		.lines()
+		.find(|l| l.trim().starts_with("birth interval"))
+		.expect(&s);
+	assert!(row.contains(">99%"), "{row}");
+	let s = out(&age(&[
+		"1990-06-15T14[unknown]",
+		"--at-posix",
+		NOW,
+		"--cal-zone",
+		"UTC",
+		"--budget",
+	]));
+	let row = s
+		.lines()
+		.find(|l| l.contains("birth zone unknown"))
+		.expect(&s);
+	assert!(!row.contains('%'), "{row}");
 }

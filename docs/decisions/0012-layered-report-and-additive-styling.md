@@ -2,10 +2,11 @@
 
 **Status:** Proposed **Implemented in:** `src/report.rs` (`feat(report): group
 digits in printed numbers`), `src/render.rs` and `src/main.rs` (`feat(render):
-structured document with additive styling`)
+structured document with additive styling`), `src/report.rs` and `tests/cli.rs`
+(`feat(report): rank error terms with variance shares`)
 
-This ADR is a skeleton. Only the digit-grouping and styling decisions are filled in; the
-layered layout is added by the commit that implements it.
+This ADR is a skeleton. The digit-grouping, styling and ranking decisions are
+filled in; the layered layout is added by the commit that implements it.
 
 ## Context
 
@@ -40,12 +41,42 @@ tested in the render layer (`styled_render_strips_to_plain_render`,
 `styled_full_report_strips_to_plain`) rather than by scraping a pty, and by a
 black-box test that piped output contains no escape.
 
+**Ranking and quantification.** Each error term carries a *variance share*,
+`s_i^2 / sum(s_j^2)` over the terms that have a standard uncertainty (the terms
+add in quadrature because they are independent, so this is the fraction of the
+combined variance that term contributes). Shares are computed only when a
+distribution is justified (`birth_sigma` exists); in bounds-only mode every
+share is absent. A share prints as `0%` if exactly zero, `<1%` below 1%,
+`>99%` above 99%, otherwise rounded to a whole percent. The `dominant` line is
+the full chain, terms ordered by uncertainty descending, each as
+`name sigma s (share)`, joined with ` > `; a clock with no bound is not a ranked
+term and is appended as `; system clock: no bound, not included in +-`. The
+`--budget` table gains a share column (`-` when absent). All term text is built
+by one function (`term_clause`), so the audit line and the headline cannot
+disagree.
+
+*Fold threshold (derivation).* The headline may fold a term whose share is
+below 1%. Removing a term with variance share 0.01 scales the combined
+uncertainty by `sqrt(1 - 0.01) = sqrt(0.99) = 0.99499`, a change of 0.501% of
+`u`. The printed `u` has two significant digits, so the last-place unit is
+`10^k` for `u` in `[10, 100) * 10^k`; the unit is therefore at least about 1% of
+`u` (at `u = 99` it is `1/99 = 1.01%`), and half a unit is at least 0.5% of `u`
+(0.505% at `u = 99`). The change, 0.501% of `u`, is thus at most about half a
+last-place unit (it exceeds half a unit only by 0.001% of `u`, at the very top
+of the decade), so folding can flip the printed last digit only when `u` sits at
+a rounding boundary. The 1% threshold is a convention: the argument shows 1% is
+tolerable, not that it is optimal.
+
+In bounds-only mode the ranking compares the hull half-width of the birth term
+against the other terms' sigma. That mixing of a bound with standard
+uncertainties is pre-existing and is not changed here; no shares are shown
+there, so it makes no quantitative claim.
+
 ## Alternatives considered
 
 - **Thin space (U+2009) or narrow no-break space (the SI/ISO 80000 style)**:
   typographically correct and locale-neutral, but font and terminal support is
-  uneven, and a copy-pasted number would carry a non-ASCII space that breaks
-  parsing. Lost on rendering and copy-paste robustness.
+  uneven. Lost on rendering robustness.
 - **Group only on a TTY**: keeps piped output machine-clean, but then the same
   report has two texts, and a pasted terminal capture would not match a file.
   Lost on "same text in every output mode".
@@ -60,7 +91,7 @@ black-box test that piped output contains no escape.
 
 ## Consequences
 
-Large numbers are readable at a glance and the text is plain ASCII. A script
+Large numbers are readable at a glance and the text uses no special space characters. A script
 that parses the printed numbers must strip commas. Tests that pin printed
 numbers pin the grouped form (`1,148,009,300 +- 1,000 s`). On a terminal the
 labels are bold and annotations dim; anyone who dislikes that sets `NO_COLOR`.

@@ -327,3 +327,43 @@ fn stale_warning_is_in_the_headline() {
 		.expect(&s);
 	assert!(w < r, "{s}");
 }
+
+fn measures_out(extra: &[&str]) -> String {
+	let mut a = vec!["1990-06-15T14[Z]", "--at-posix", NOW, "--cal-zone", "UTC"];
+	a.extend_from_slice(extra);
+	out(&age(&a))
+}
+
+#[test]
+fn measures_value_lines_carry_no_provenance() {
+	let s = measures_out(&["--measures", "gregorian,julian"]);
+	let l = s.lines().find(|l| l.contains("Gregorian year")).unwrap();
+	assert!(!l.contains('['), "{l}");
+}
+
+#[test]
+fn measures_provenance_follows_its_value() {
+	let s = measures_out(&["--measures", "gregorian,julian"]);
+	let lines: Vec<&str> = s.lines().collect();
+	let next = |name: &str| {
+		let i = lines.iter().position(|l| l.contains(name)).unwrap();
+		lines[i + 1]
+	};
+	assert!(next("Gregorian year").contains("365.2425 d; exact: calendar rule"));
+	assert!(next("Julian year").contains("365.25 d; exact"));
+}
+
+#[test]
+fn si_day_value_is_grouped() {
+	let s = measures_out(&["--measures", "si-day"]);
+	assert!(s.lines().any(|l| l.contains("13,287.")), "{s}");
+}
+
+#[test]
+fn anniversary_pair_gap_is_grouped() {
+	let s = measures_out(&["--measures", "all"]);
+	assert!(
+		s.contains("gregorian vs julian: anniversaries differ by 23,573 s"),
+		"{s}"
+	);
+}

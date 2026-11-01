@@ -503,7 +503,7 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 	// year definitions
 	let mid_epoch = Posix::from_nanos((birth_mean_posix + inp.now.now.nanos()) / 2);
 	if !inp.measures.is_empty() {
-		let mut lines = String::new();
+		let mut first = true;
 		for d in &inp.measures {
 			let l = d.length_seconds(mid_epoch);
 			let v = d.count(age_mean, mid_epoch);
@@ -514,15 +514,16 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 					fmt_pm(v, half_width_ns / 1e9 / l)
 				),
 			};
-			let _ = writeln!(
-				lines,
-				"{:<17}{} {}   [{} d; {}]",
-				d.name,
-				val,
-				d.unit,
-				trim_num(l / 86_400.0),
-				d.provenance
-			);
+			let value = vec![plain(format!("{:<17}{} {}", d.name, val, d.unit))];
+			if std::mem::take(&mut first) {
+				doc.block("measures", value);
+			} else {
+				doc.cont(value);
+			}
+			doc.cont(vec![
+				plain("  "),
+				dim(format!("{} d; {}", trim_num(l / 86_400.0), d.provenance)),
+			]);
 		}
 		let yrs: Vec<&&Definition> = inp.measures.iter().filter(|d| d.is_year()).collect();
 		for (i, a) in yrs.iter().enumerate() {
@@ -546,17 +547,15 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 					}
 					None => "within the bounds: not resolvable".into(),
 				};
-				let _ = writeln!(
-					lines,
+				doc.cont(vec![plain(format!(
 					"  {} vs {}: anniversaries differ by {} s ({})",
 					a.id,
 					c.id,
 					group_digits(&format!("{gap:.0}")),
 					verdict
-				);
+				))]);
 			}
 		}
-		doc.text("measures", lines.trim_end());
 	}
 
 	doc.text(

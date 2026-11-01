@@ -119,6 +119,15 @@ are dropped. The bounds endpoints keep nine decimals: they are a transcription
 of `fmt_ns_exact` (grouped integer part only; the fraction is not grouped), not
 a rounded estimate.
 
+**Measures layout.** Each year definition is two lines: a value line
+(`name`, value, unit, nothing else) and, directly under it, a dim provenance
+line indented two columns past the value column start. The provenance text is
+byte-identical to the old bracket content without the brackets,
+`{days} d; {provenance}`, so no information is added or removed. The value
+line is then short enough to scan down as a column. Anniversary-pair
+lines are unchanged, plain, and follow all definitions. With no measures
+selected there is no block.
+
 ## Alternatives considered
 
 - **Thin space (U+2009) or narrow no-break space (the SI/ISO 80000 style)**:

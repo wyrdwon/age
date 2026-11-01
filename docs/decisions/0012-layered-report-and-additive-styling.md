@@ -60,12 +60,16 @@ below 1%. Removing a term with variance share 0.01 scales the combined
 uncertainty by `sqrt(1 - 0.01) = sqrt(0.99) = 0.99499`, a change of 0.501% of
 `u`. The printed `u` has two significant digits, so the last-place unit is
 `10^k` for `u` in `[10, 100) * 10^k`; the unit is therefore at least about 1% of
-`u` (at `u = 99` it is `1/99 = 1.01%`), and half a unit is at least 0.5% of `u`
-(0.505% at `u = 99`). The change, 0.501% of `u`, is thus at most about half a
-last-place unit (it exceeds half a unit only by 0.001% of `u`, at the very top
-of the decade), so folding can flip the printed last digit only when `u` sits at
-a rounding boundary. The 1% threshold is a convention: the argument shows 1% is
-tolerable, not that it is optimal.
+`u` (at `u = 99` it is `1/99 = 1.01%`). The shift, 0.501% of `u`, is at most
+about half a last-place unit in the worst case (`0.501 / 1.01 = 0.50` units at
+`u = 99`; at `u = 10` it is only 0.05 units). A shift of `d` units moves a
+rounded value by 0 or 1 unit, with probability about `d` of moving it. So
+folding a term with a share under 1% moves the printed `u` by at most about one
+last-place unit, and not at all in about half the cases at the worst `u` (more
+often at smaller `u`). It does not leave the printed `u` unchanged, and the last
+digit can flip. Folding is still reasonable because that movement is within the
+two-digit precision the printed `u` already claims. The 1% threshold is a
+convention: the argument shows 1% is tolerable, not that it is optimal.
 
 In bounds-only mode the ranking compares the hull half-width of the birth term
 against the other terms' sigma. That mixing of a bound with standard
@@ -91,11 +95,11 @@ there, so it makes no quantitative claim.
 
 ## Consequences
 
-Large numbers are readable at a glance and the text uses no special space characters. A script
-that parses the printed numbers must strip commas. Tests that pin printed
-numbers pin the grouped form (`1,148,009,300 +- 1,000 s`). On a terminal the
-labels are bold and annotations dim; anyone who dislikes that sets `NO_COLOR`.
-Colour cannot be forced into a pipe.
+Large numbers are readable at a glance and the text uses no special space
+characters. A script that parses the printed numbers must strip commas. Tests
+that pin printed numbers pin the grouped form (`1,148,009,300 +- 1,000 s`). On a
+terminal the labels are bold and annotations dim; anyone who dislikes that sets
+`NO_COLOR`. Colour cannot be forced into a pipe.
 
 ## How this could be wrong
 

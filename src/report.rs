@@ -652,6 +652,19 @@ mod tests {
 	}
 
 	#[test]
+	fn term_clause_has_a_share_only_when_present() {
+		let mut t = Term {
+			name: "birth interval",
+			sigma_ns: Some(1.039e12),
+			note: String::new(),
+			share: None,
+		};
+		assert_eq!(term_clause(&t), "birth interval 1,000 s");
+		t.share = Some(0.999);
+		assert_eq!(term_clause(&t), "birth interval 1,000 s (>99%)");
+	}
+
+	#[test]
 	fn share_text() {
 		for (x, t) in [
 			(0.0, "0%"),

@@ -32,6 +32,36 @@ pub struct Inputs<'a> {
 
 // ---------- number formatting (GUM) ----------
 
+/// Comma-group the integer part of one formatted number when it has 4+ digits
+/// (docs/decisions/0012). Anything not shaped `[-]digits[.digits]` is returned
+/// unchanged; the fraction is never grouped.
+pub fn group_digits(num: &str) -> String {
+	let (sign, rest) = match num.strip_prefix('-') {
+		Some(r) => ("-", r),
+		None => ("", num),
+	};
+	let (int, frac) = match rest.split_once('.') {
+		Some((i, f)) => (i, Some(f)),
+		None => (rest, None),
+	};
+	let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+	if !digits(int) || frac.is_some_and(|f| !digits(f)) || int.len() < 4 {
+		return num.to_string();
+	}
+	let mut out = String::from(sign);
+	for (i, c) in int.chars().enumerate() {
+		if i > 0 && (int.len() - i) % 3 == 0 {
+			out.push(',');
+		}
+		out.push(c);
+	}
+	if let Some(f) = frac {
+		out.push('.');
+		out.push_str(f);
+	}
+	out
+}
+
 fn last_digit_exp(u: f64) -> i32 {
 	u.log10().floor() as i32 - 1 // exponent of the last of two significant digits
 }
@@ -39,16 +69,24 @@ fn last_digit_exp(u: f64) -> i32 {
 /// `value +- u` with `u` at two significant digits and `value` cut to match.
 pub fn fmt_pm(value: f64, u: f64) -> String {
 	if !(u.is_finite() && u > 0.0) {
-		return format!("{value}");
+		return group_digits(&format!("{value}"));
 	}
 	let e = last_digit_exp(u);
 	let scale = 10f64.powi(e);
 	let (v, ur) = ((value / scale).round() * scale, (u / scale).round() * scale);
 	if e >= 0 {
-		format!("{v:.0} \u{b1} {ur:.0}")
+		format!(
+			"{} \u{b1} {}",
+			group_digits(&format!("{v:.0}")),
+			group_digits(&format!("{ur:.0}"))
+		)
 	} else {
 		let d = (-e) as usize;
-		format!("{v:.d$} \u{b1} {ur:.d$}")
+		format!(
+			"{} \u{b1} {}",
+			group_digits(&format!("{v:.d$}")),
+			group_digits(&format!("{ur:.d$}"))
+		)
 	}
 }
 
@@ -60,11 +98,11 @@ pub fn sig2(x: f64) -> String {
 	let e = last_digit_exp(x);
 	let scale = 10f64.powi(e);
 	let r = (x / scale).round() * scale;
-	if e >= 0 {
+	group_digits(&if e >= 0 {
 		format!("{r:.0}")
 	} else {
 		format!("{r:.*}", (-e) as usize)
-	}
+	})
 }
 
 /// Exact integer-nanosecond value printed as seconds, cut to the uncertainty.
@@ -77,21 +115,28 @@ pub fn fmt_ns_pm(value_ns: i128, u_ns: f64) -> String {
 	let v = (value_ns + place / 2).div_euclid(place) * place;
 	let ur = (u_ns / place as f64).round() * place as f64;
 	if e >= 9 {
-		format!("{} \u{b1} {:.0}", v / NS_PER_S, ur / 1e9)
+		format!(
+			"{} \u{b1} {}",
+			group_digits(&(v / NS_PER_S).to_string()),
+			group_digits(&format!("{:.0}", ur / 1e9))
+		)
 	} else {
 		let d = (9 - e) as usize;
 		let frac = v.rem_euclid(NS_PER_S) / place;
 		format!(
-			"{}.{:0d$} \u{b1} {:.d$}",
-			v.div_euclid(NS_PER_S),
-			frac,
-			ur / 1e9
+			"{} \u{b1} {}",
+			group_digits(&format!("{}.{:0d$}", v.div_euclid(NS_PER_S), frac)),
+			group_digits(&format!("{:.d$}", ur / 1e9))
 		)
 	}
 }
 
-fn fmt_ns_exact(ns: i128) -> String {
-	format!("{}.{:09}", ns.div_euclid(NS_PER_S), ns.rem_euclid(NS_PER_S))
+pub(crate) fn fmt_ns_exact(ns: i128) -> String {
+	group_digits(&format!(
+		"{}.{:09}",
+		ns.div_euclid(NS_PER_S),
+		ns.rem_euclid(NS_PER_S)
+	))
 }
 
 fn utc_string(p: Posix) -> String {
@@ -354,8 +399,14 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 					c.length_seconds(mid_epoch),
 				);
 				let verdict = match sigma_s {
-					Some(s) if gap > 3.0 * s => format!("{:.1} sigma: resolvable", gap / s),
-					Some(s) => format!("{:.1} sigma: not resolvable", gap / s),
+					Some(s) if gap > 3.0 * s => format!(
+						"{} sigma: resolvable",
+						group_digits(&format!("{:.1}", gap / s))
+					),
+					Some(s) => format!(
+						"{} sigma: not resolvable",
+						group_digits(&format!("{:.1}", gap / s))
+					),
 					None if gap > (age_max - age_min).as_secs_f64() => {
 						"exceeds the bounds: resolvable".into()
 					}
@@ -363,8 +414,11 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 				};
 				let _ = writeln!(
 					lines,
-					"  {} vs {}: anniversaries differ by {:.0} s ({})",
-					a.id, c.id, gap, verdict
+					"  {} vs {}: anniversaries differ by {} s ({})",
+					a.id,
+					c.id,
+					group_digits(&format!("{gap:.0}")),
+					verdict
 				);
 			}
 		}
@@ -434,7 +488,7 @@ pub fn compute(inp: &Inputs) -> Result<Computed> {
 
 fn trim_num(d: f64) -> String {
 	let s = format!("{d:.9}");
-	s.trim_end_matches('0').trim_end_matches('.').to_string()
+	group_digits(s.trim_end_matches('0').trim_end_matches('.'))
 }
 
 impl Birth {
@@ -465,8 +519,34 @@ mod tests {
 			fmt_pm(27.123_456_78, 0.000_033),
 			"27.123457 \u{b1} 0.000033"
 		);
-		assert_eq!(fmt_pm(870_123_456.7, 1039.0), "870123500 \u{b1} 1000");
+		assert_eq!(fmt_pm(870_123_456.7, 1039.0), "870,123,500 \u{b1} 1,000");
 		assert_eq!(fmt_pm(12.3456, 0.0), "12.3456");
+		assert_eq!(sig2(1039.0), "1,000");
+	}
+
+	#[test]
+	fn group_digits_boundaries() {
+		for (i, o) in [
+			("999", "999"),
+			("1000", "1,000"),
+			("1039", "1,039"),
+			("1148071854", "1,148,071,854"),
+			("-1234.5", "-1,234.5"),
+			("13287.86868", "13,287.86868"),
+			("0.00020", "0.00020"),
+			("1148009238.000000000", "1,148,009,238.000000000"),
+			("NaN", "NaN"),
+			("inf", "inf"),
+			("", ""),
+		] {
+			assert_eq!(group_digits(i), o, "input {i:?}");
+		}
+	}
+
+	#[test]
+	fn non_finite_fallback_is_grouped_too() {
+		assert_eq!(fmt_pm(1234567.5, 0.0), "1,234,567.5");
+		assert_eq!(trim_num(3600.0), "3,600");
 	}
 
 	#[test]
@@ -474,12 +554,16 @@ mod tests {
 		// 870 123 456.789 s +- 1039 s: round to hundreds of seconds, in integers.
 		assert_eq!(
 			fmt_ns_pm(870_123_456_789_000_000, 1.039e12),
-			"870123500 \u{b1} 1000"
+			"870,123,500 \u{b1} 1,000"
 		);
 		// Sub-second uncertainty keeps ns-exact digits that f64 could not.
 		assert_eq!(
 			fmt_ns_pm(1_800_000_000_123_456_789, 2.9e-1 * 1e9),
-			"1800000000.12 \u{b1} 0.29"
+			"1,800,000,000.12 \u{b1} 0.29"
+		);
+		assert_eq!(
+			fmt_ns_exact(1_148_009_238_000_000_000),
+			"1,148,009,238.000000000"
 		);
 	}
 

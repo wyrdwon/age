@@ -63,9 +63,9 @@ fn age_matches_an_independent_calculation_and_leap_seconds() {
 	]);
 	assert!(o.status.success(), "{}", err(&o));
 	let s = out(&o);
-	assert!(s.contains("age (SI)  1148009300 \u{b1} 1000 s"), "{s}");
+	assert!(s.contains("age (SI)  1,148,009,300 \u{b1} 1,000 s"), "{s}");
 	assert!(s.contains("TAI-UTC = 37 s"));
-	assert!(s.contains("birth interval (1000 s)"));
+	assert!(s.contains("birth interval (1,000 s)"));
 }
 
 #[test]

@@ -1,8 +1,8 @@
 # 0010. Report to the digits the uncertainty supports; plain-text CLI; config as data
 
 **Status:** Accepted; presentation clauses superseded in part by 0012
-**Implemented in:** `src/report.rs`, `src/config.rs`,
-`src/main.rs` (`feat(cli): report, help, config precedence`)
+**Implemented in:** `src/report.rs`, `src/config.rs`, `src/main.rs`
+(`feat(cli): report, help, config precedence`)
 
 ## Context
 
